@@ -40,3 +40,5 @@ RUN sed -i 's/\r$//' /usr/local/bin/entrypoint && chmod +x /usr/local/bin/entryp
 
 ENTRYPOINT ["entrypoint"]
 CMD ["apache2-foreground"]
+
+ENV PORT=80 RUN_MIGRATIONS=0 RUN_SCHEDULER=0
