@@ -51,7 +51,7 @@
                     <option value="entorno" @selected($modo === 'entorno')>En el 3D: rodea la cancha</option>
                     <option value="piso" @selected($modo === 'piso')>En el 3D: cubre la cancha (vista aérea)</option>
                 </select></div>
-            <div class="ayuda">Tus clientes la ven dentro del modelo 3D, y pueden cambiar a la foto real. JPG, PNG o WEBP · 6 MB.</div>
+            <div class="ayuda">Tus clientes la ven dentro del modelo 3D, y pueden cambiar a la foto real. JPG, PNG o WEBP · 4 MB.</div>
         </div>
     </div>
 </div>

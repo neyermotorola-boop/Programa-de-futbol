@@ -104,3 +104,14 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
         Route::post('/servicios/{servicio}/eliminar', [SuperAdminController::class, 'eliminarServicio'])->name('servicios.eliminar');
     });
 });
+// Logos y fotos de cancha, guardados en la base de datos
+Route::get('/imagen/{id}', function (string $id) {
+    $imagen = \App\Services\ImagenGuardada::buscar('imagen/' . $id);
+    abort_unless($imagen, 404);
+
+    return response(base64_decode($imagen->contenido), 200, [
+        'Content-Type' => $imagen->mime,
+        'Cache-Control' => 'public, max-age=31536000, immutable',
+        'X-Content-Type-Options' => 'nosniff',
+    ]);
+})->whereUuid('id')->withoutMiddleware('web');

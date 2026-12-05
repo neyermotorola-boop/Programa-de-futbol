@@ -8,9 +8,9 @@ use App\Models\CategoriaCancha;
 use App\Models\Reserva;
 use App\Models\Servicio;
 use App\Models\User;
+use App\Services\ImagenGuardada;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\File;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -83,9 +83,7 @@ class ConfiguracionController extends Controller
 
         if ($request->hasFile('logo')) {
             $this->borrarLogo($negocio);
-            $nombre = $negocio->id . '-' . time() . '.' . $request->file('logo')->extension();
-            $request->file('logo')->move(public_path('uploads/logos'), $nombre);
-            $negocio->logo_path = 'uploads/logos/' . $nombre;
+            $negocio->logo_path = ImagenGuardada::guardar($request->file('logo'));
         } elseif ($request->boolean('quitar_logo')) {
             $this->borrarLogo($negocio);
             $negocio->logo_path = null;
@@ -101,10 +99,7 @@ class ConfiguracionController extends Controller
 
     private function borrarLogo(User $negocio): void
     {
-        // Solo se borran logos subidos por el negocio, nunca otros archivos de /public
-        if ($negocio->logo_path && str_starts_with($negocio->logo_path, 'uploads/logos/')) {
-            File::delete(public_path($negocio->logo_path));
-        }
+        ImagenGuardada::borrar($negocio->logo_path);
     }
 
     public function horario(Request $request)
@@ -245,7 +240,7 @@ class ConfiguracionController extends Controller
                 'techada' => ['nullable', 'boolean'],
                 'precio_hora' => ['nullable', 'numeric', 'min:0'],
                 // Foto real de la cancha (SVG no: puede llevar scripts)
-                'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:6144'],
+                'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
                 'quitar_foto' => ['nullable', 'boolean'],
                 'foto_modo' => ['nullable', Rule::in(['entorno', 'piso'])],
             ];
@@ -277,22 +272,17 @@ class ConfiguracionController extends Controller
     {
         if ($request->hasFile('foto')) {
             $this->borrarFoto($cancha);
-            $archivo = $request->file('foto');
-            $nombre = $cancha->id . '-' . time() . '.' . $archivo->extension();
-            $archivo->move(public_path('uploads/canchas'), $nombre);
-            $cancha->update(['foto_path' => 'uploads/canchas/' . $nombre]);
+            $cancha->update(['foto_path' => ImagenGuardada::guardar($request->file('foto'))]);
         } elseif ($request->boolean('quitar_foto')) {
             $this->borrarFoto($cancha);
             $cancha->update(['foto_path' => null]);
         }
     }
 
-    /** Solo se borran archivos de la carpeta de fotos de canchas, nunca otros de /public. */
+    /** Borra la foto guardada de la cancha. */
     private function borrarFoto(Cancha $cancha): void
     {
-        if ($cancha->foto_path && str_starts_with($cancha->foto_path, 'uploads/canchas/')) {
-            File::delete(public_path($cancha->foto_path));
-        }
+        ImagenGuardada::borrar($cancha->foto_path);
     }
 
     public function agregarRecurso(Request $request)
