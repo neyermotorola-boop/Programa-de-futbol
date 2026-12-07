@@ -239,6 +239,8 @@ class ConfiguracionController extends Controller
                 'iluminacion' => ['nullable', 'boolean'],
                 'techada' => ['nullable', 'boolean'],
                 'precio_hora' => ['nullable', 'numeric', 'min:0'],
+                // Descuento (%) si el cliente reserva 2 horas o más; vacío o 0 = sin descuento
+                'descuento_2h' => ['nullable', 'integer', 'between:0,90'],
                 // Foto real de la cancha (SVG no: puede llevar scripts)
                 'foto' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
                 'quitar_foto' => ['nullable', 'boolean'],
@@ -255,6 +257,7 @@ class ConfiguracionController extends Controller
         } else {
             $data['iluminacion'] = $request->boolean('iluminacion');
             $data['techada'] = $request->boolean('techada');
+            $data['descuento_2h'] = (int) ($data['descuento_2h'] ?? 0);
 
             // El formato de juego tiene que existir para ese deporte; si no, el primero (o ninguno)
             $base = CategoriaCancha::find($data['deporte_id'])->base;

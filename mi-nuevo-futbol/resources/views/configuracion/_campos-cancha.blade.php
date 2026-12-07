@@ -29,6 +29,9 @@
     <div class="campo"><label>Precio por hora</label>
         <div class="control"><x-icon name="dollar" /><input type="number" name="precio_hora" value="{{ $cancha?->precio_hora ? (int) $cancha->precio_hora : '' }}" min="0" step="1000" placeholder="Ej: 80000"></div></div>
 </div>
+<div class="campo"><label>Descuento por 2 horas o más <span class="ayuda-inline">(opcional)</span></label>
+    <div class="control"><x-icon name="dollar" /><input type="number" name="descuento_2h" value="{{ $cancha?->descuento_2h ?: '' }}" min="0" max="90" step="1" placeholder="Ej: 10  (es un porcentaje, déjalo vacío si no das descuento)"></div>
+    <small style="opacity:.7">Si el cliente decide reservar 2 horas o más, se le descuenta este porcentaje del total.</small></div>
 <div class="switches">
     <label class="switch"><input type="checkbox" name="iluminacion" value="1" data-3d="iluminacion" @checked($cancha ? $cancha->iluminacion : true)><span class="riel"></span> Iluminación nocturna</label>
     <label class="switch"><input type="checkbox" name="techada" value="1" data-3d="techada" @checked($cancha?->techada)><span class="riel"></span> Techada</label>

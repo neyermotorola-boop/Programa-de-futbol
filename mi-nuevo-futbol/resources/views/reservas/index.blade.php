@@ -310,10 +310,10 @@
                         @endif
                         <div class="opciones una-columna" id="selectorCanchas">
                             @foreach ($canchas as $c)
-                                <button type="button" class="opcion {{ ((string) old('cancha_id') === (string) $c->id) ? 'activa' : '' }}" data-grupo="recurso" data-id="{{ $c->id }}" data-nombre="{{ $c->nombre }}" data-precio="{{ (int) $c->precio_hora }}" data-3d='@json($c->datos3d())' data-deporte="{{ $c->deporte_id }}" data-deporte-nombre="{{ $c->deporte?->nombre }}" data-formato-nombre="{{ $c->nombreFormato() }}" data-superficie-nombre="{{ $c->superficieCategoria?->nombre }}">
+                                <button type="button" class="opcion {{ ((string) old('cancha_id') === (string) $c->id) ? 'activa' : '' }}" data-grupo="recurso" data-id="{{ $c->id }}" data-nombre="{{ $c->nombre }}" data-precio="{{ (int) $c->precio_hora }}" data-descuento="{{ (int) $c->descuento_2h }}" data-3d='@json($c->datos3d())' data-deporte="{{ $c->deporte_id }}" data-deporte-nombre="{{ $c->deporte?->nombre }}" data-formato-nombre="{{ $c->nombreFormato() }}" data-superficie-nombre="{{ $c->superficieCategoria?->nombre }}">
                                     <x-icon :name="$c->iconoDeporte()" size="18" />
                                     <span class="cuerpo">{{ $c->nombre }} <span class="sub">{{ $c->resumen() }}</span></span>
-                                    @if ($c->precio_hora)<span class="detalle"><b>{{ $dinero($c->precio_hora) }}</b>/hora</span>@endif
+                                    @if ($c->precio_hora)<span class="detalle"><b>{{ $dinero($c->precio_hora) }}</b>/hora{{ $c->descuento_2h > 0 ? ' · ' . $c->descuento_2h . '% menos si reservas 2 h o más' : '' }}</span>@endif
                                 </button>
                             @endforeach
                         </div>
@@ -477,11 +477,19 @@
 
         const total = esSalon
             ? servicios.reduce((t, s) => t + (+s.dataset.precio || 0), 0)
-            : (recurso ? +recurso.dataset.precio : 0) * (+selectDuracion.value || 1);
+            : totalCancha(recurso, +selectDuracion.value || 1);
         document.getElementById('filaTotal').hidden = !total;
         document.getElementById('resTotal').textContent = total ? dinero(total) : '—';
 
         botonEnviar.disabled = !(tieneRecurso() && inputHora.value && inputFecha.value);
+    }
+
+    // Precio de la cancha por las horas elegidas; con 2 horas o más aplica el descuento de la cancha
+    function totalCancha(recurso, horas) {
+        if (!recurso) return 0;
+        const bruto = (+recurso.dataset.precio || 0) * horas;
+        const descuento = +recurso.dataset.descuento || 0;
+        return horas >= 2 && descuento > 0 ? Math.round(bruto * (100 - descuento) / 100) : bruto;
     }
 
     // horas: [{ hora: 'HH:MM', disponible: bool }]

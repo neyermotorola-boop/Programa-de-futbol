@@ -206,7 +206,7 @@ class ReservaController extends Controller
                 'hora_inicio' => $inicio->format('H:i:s'),
                 'hora_fin' => $fin->format('H:i:s'),
                 'duracion_horas' => $data['duracion_horas'],
-                'precio' => $cancha->precio_hora ? $cancha->precio_hora * (int) $data['duracion_horas'] : null,
+                'precio' => $cancha->precioTotal((int) $data['duracion_horas']),
                 'estado' => $negocio->confirmaSola() ? 'confirmada' : 'pendiente',
             ]);
             $reserva->update(['radicado' => Reserva::radicadoPara($negocio, $reserva->id)]);

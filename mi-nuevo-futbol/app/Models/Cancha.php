@@ -12,7 +12,7 @@ class Cancha extends Model
         'user_id', 'nombre', 'activa',
         // Ficha de cancha: deporte y superficie son categorías que define cada negocio;
         // "tamano" guarda el formato de juego (fútbol 5, dobles, 6 contra 6...).
-        'deporte_id', 'superficie_id', 'foto_path', 'foto_modo', 'superficie', 'tamano', 'iluminacion', 'techada', 'precio_hora',
+        'deporte_id', 'superficie_id', 'foto_path', 'foto_modo', 'superficie', 'tamano', 'iluminacion', 'techada', 'precio_hora', 'descuento_2h',
         // Ficha de profesional (salones)
         'especialidad', 'dias_disponibles', 'hora_inicio_trabajo', 'hora_fin_trabajo', 'descanso_inicio', 'descanso_fin',
     ];
@@ -22,6 +22,7 @@ class Cancha extends Model
         'iluminacion' => 'boolean',
         'techada' => 'boolean',
         'precio_hora' => 'decimal:2',
+        'descuento_2h' => 'integer',
         'dias_disponibles' => 'array',
     ];
 
@@ -69,6 +70,23 @@ class Cancha extends Model
     public function resumen(): string
     {
         return collect([$this->deporte?->nombre, $this->nombreFormato(), $this->superficieCategoria?->nombre])->filter()->implode(' · ') ?: 'Sin categoría';
+    }
+
+    /**
+     * Precio total de una reserva de $horas horas. Si la cancha tiene descuento y el cliente
+     * elige 2 horas o más, se descuenta ese porcentaje del total. Null si no tiene precio.
+     */
+    public function precioTotal(int $horas): ?float
+    {
+        if (! $this->precio_hora) {
+            return null;
+        }
+        $total = (float) $this->precio_hora * $horas;
+        if ($horas >= 2 && $this->descuento_2h > 0) {
+            $total = round($total * (100 - $this->descuento_2h) / 100);
+        }
+
+        return $total;
     }
 
     /**
