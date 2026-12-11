@@ -104,7 +104,7 @@ class ParqueaderoController extends Controller
         $mensualidad = $negocio->mensualidades()->where('placa', $placa)->where('activa', true)->first();
         $vigente = $mensualidad?->vigente() ? $mensualidad : null;
 
-        $negocio->parqueaderoIngresos()->create([
+        $ingreso = $negocio->parqueaderoIngresos()->create([
             'placa' => $placa,
             'tipo_id' => $tipo->id,
             'mensualidad_id' => $vigente?->id,
@@ -113,7 +113,9 @@ class ParqueaderoController extends Controller
             'entrada' => now(),
         ]);
 
-        $respuesta = redirect()->route('parqueadero.index')->with('exito', "Ingreso registrado: {$tipo->nombre} {$placa}.");
+        $respuesta = redirect()->route('parqueadero.index')
+            ->with('exito', "Ingreso registrado: {$tipo->nombre} {$placa}.")
+            ->with('recibo', $this->ticketIngreso($ingreso));
 
         if ($vigente) {
             $aviso = "Mensualidad vigente de {$vigente->cliente} hasta el " . $vigente->vence->format('d/m/Y') . ': no se cobra la salida.';
@@ -126,6 +128,29 @@ class ParqueaderoController extends Controller
         }
 
         return $respuesta;
+    }
+
+    /** Vuelve a mostrar el ticket de un vehículo que sigue dentro, para imprimirlo otra vez. */
+    public function ticket(ParqueaderoIngreso $ingreso)
+    {
+        $this->negocio();
+        $this->propio($ingreso);
+        abort_if($ingreso->salida, 404);
+
+        return redirect()->route('parqueadero.index')->with('recibo', $this->ticketIngreso($ingreso));
+    }
+
+    /** Datos del ticket que se le entrega al cliente al entrar. */
+    private function ticketIngreso(ParqueaderoIngreso $ingreso): array
+    {
+        return [
+            'es_ingreso' => true,
+            'placa' => $ingreso->placa,
+            'vehiculo' => $ingreso->vehiculo,
+            'atendio' => $ingreso->registrador?->name,
+            'entrada' => $ingreso->entradaLocal()->format('d/m/Y h:i a'),
+            'tarifa' => $ingreso->mensualidad_id ? 'Mensualidad vigente' : $ingreso->tipo->textoTarifa(),
+        ];
     }
 
     /**

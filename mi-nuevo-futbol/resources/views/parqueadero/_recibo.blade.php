@@ -1,4 +1,5 @@
-{{-- Comprobante de salida (tarjeta emergente). Recibe $recibo (datos guardados en la sesión al registrar la salida) y $negocio. --}}
+{{-- Comprobante de ingreso o de salida (tarjeta emergente). Recibe $recibo (datos guardados en la sesión; con 'es_ingreso' es el ticket de entrada) y $negocio. --}}
+@php $esIngreso = ! empty($recibo['es_ingreso']); @endphp
 @push('styles')
 <style>
     .rec-overlay {
@@ -55,6 +56,8 @@
     .rec-total small { display: block; font-size: 11px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
     .rec-total strong { display: block; font-family: var(--fuente-titulo); font-size: clamp(34px, 9vw, 42px); font-weight: 800; letter-spacing: -1px; line-height: 1.1; }
 
+    .rec-total strong.rec-fecha { font-size: clamp(20px, 5.5vw, 25px); letter-spacing: 0; }
+
     .rec-detalle { display: grid; gap: 11px; text-align: left; margin: 0 0 18px; padding: 0 4px; font-size: 14px; }
     .rec-detalle div { display: flex; align-items: center; gap: 12px; color: var(--texto-suave); }
     .rec-detalle .icon { color: var(--acento-vis); flex: none; }
@@ -70,13 +73,13 @@
 
     /* Al imprimir sale solo el comprobante, en blanco y negro, como un ticket */
     @media print {
-        body * { visibility: hidden !important; }
-        .rec-overlay, .rec-overlay * { visibility: visible !important; }
-        .rec-overlay { position: absolute; inset: 0 auto auto 0; width: 100%; display: block; padding: 0; background: #fff; backdrop-filter: none; opacity: 1; overflow: visible; }
+        html, body { background: #fff !important; min-height: 0 !important; }
+        body:has(> .rec-overlay) > :not(.rec-overlay) { display: none !important; }
+        .rec-overlay { position: static; width: 100%; display: block; padding: 0; background: #fff; backdrop-filter: none; opacity: 1; overflow: visible; }
         .rec-card { max-width: 340px; margin: 0 auto; padding: 18px 8px; border-radius: 0; box-shadow: none; opacity: 1; transform: none;
             --superficie: #fff; --superficie-alta: #f2f2f2; --linea: #000; --texto-suave: #222; --muted: #555; --acento-vis: #000; --floodlight: #000; --texto-acento: #fff; background: #fff; color: #000; }
         .rec-card .escalon { opacity: 1; transform: none; animation: none; }
-        .rec-sello::before, .rec-sello::after { display: none; }
+        .rec-sello { display: none; }
         .rec-total { background: #f2f2f2; border: 1px solid #000; }
         .rec-botones { display: none !important; }
     }
@@ -91,21 +94,28 @@
             <svg viewBox="0 0 92 92"><circle class="disco" cx="46" cy="46" r="42"/><path class="tilde" d="M28 47 L41 60 L65 34"/></svg>
         </div>
 
-        <h2 id="recTitulo" class="escalon" style="--n:1">Salida registrada</h2>
+        <h2 id="recTitulo" class="escalon" style="--n:1">{{ $esIngreso ? 'Ticket de ingreso' : 'Salida registrada' }}</h2>
         <div class="escalon" style="--n:2">
             <span class="rec-placa"><x-icon :name="\App\Models\TipoVehiculo::iconoPara($recibo['vehiculo'])" size="22" /> {{ $recibo['placa'] }}</span>
             <span class="rec-tipo">{{ $recibo['vehiculo'] }}</span>
         </div>
 
         <div class="rec-total escalon" style="--n:3">
-            <small>Total a cobrar</small>
-            <strong>$ {{ number_format($recibo['valor'], 0, ',', '.') }}</strong>
+            @if ($esIngreso)
+                <small>Fecha y hora de ingreso</small>
+                <strong class="rec-fecha">{{ $recibo['entrada'] }}</strong>
+            @else
+                <small>Total a cobrar</small>
+                <strong>$ {{ number_format($recibo['valor'], 0, ',', '.') }}</strong>
+            @endif
         </div>
 
         <div class="rec-detalle escalon" style="--n:4">
-            <div><x-icon name="log-in" size="17" /> Entrada <span>{{ $recibo['entrada'] }}</span></div>
-            <div><x-icon name="log-out" size="17" /> Salida <span>{{ $recibo['salida'] }}</span></div>
-            <div><x-icon name="clock" size="17" /> Tiempo <span>{{ $recibo['duracion'] }}</span></div>
+            @unless ($esIngreso)
+                <div><x-icon name="log-in" size="17" /> Entrada <span>{{ $recibo['entrada'] }}</span></div>
+                <div><x-icon name="log-out" size="17" /> Salida <span>{{ $recibo['salida'] }}</span></div>
+                <div><x-icon name="clock" size="17" /> Tiempo <span>{{ $recibo['duracion'] }}</span></div>
+            @endunless
             <div><x-icon name="tag" size="17" /> Tarifa <span>{{ $recibo['tarifa'] }}</span></div>
             @if (! empty($recibo['atendio']))
                 <div><x-icon name="user" size="17" /> Atendió <span>{{ $recibo['atendio'] }}</span></div>
@@ -125,6 +135,7 @@
     const overlay = document.getElementById('recOverlay');
     const cerrar = document.getElementById('recCerrar');
     const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.body.appendChild(overlay);   // directo en <body>, para imprimir solo el comprobante
     document.body.style.overflow = 'hidden';
 
     // Entrada: un frame después de pintar, para que corran las transiciones

@@ -241,6 +241,7 @@
                                                     @csrf
                                                     <button type="submit" class="btn btn-success btn-sm"><x-icon name="log-out" size="16" /> Salida</button>
                                                 </form>
+                                                <a href="{{ route('parqueadero.ticket', $c) }}" class="btn btn-secondary btn-sm btn-icon" aria-label="Imprimir ticket de {{ $c->placa }}" title="Imprimir ticket"><x-icon name="receipt" size="16" /></a>
                                                 @unless ($esOperador)
                                                     <form method="POST" action="{{ route('parqueadero.eliminar', $c) }}" onsubmit="return confirm('¿Anular el ingreso de {{ $c->placa }}? Úsalo solo si se registró por error.');">
                                                         @csrf

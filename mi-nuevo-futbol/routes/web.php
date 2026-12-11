@@ -54,6 +54,7 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
         Route::post('/equipo/{operador}/clave', [ParqueaderoEquipoController::class, 'clave'])->name('equipo.clave');
         Route::get('/dashboard', [ParqueaderoDashboardController::class, 'index'])->name('dashboard');
         Route::get('/dashboard/excel', [ParqueaderoDashboardController::class, 'excel'])->name('dashboard.excel');
+        Route::get('/{ingreso}/ticket', 'ticket')->name('ticket');
         Route::post('/{ingreso}/salida', 'salir')->name('salir');
         Route::post('/{ingreso}/eliminar', 'eliminar')->name('eliminar');
     });

@@ -32,6 +32,12 @@ class ParqueaderoIngreso extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    /** Quién anotó el ingreso (dueño u operador). */
+    public function registrador(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'registrado_por');
+    }
+
     /** Quién cobró la salida (dueño u operador). */
     public function cobrador(): BelongsTo
     {
