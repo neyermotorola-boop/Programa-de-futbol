@@ -1,5 +1,11 @@
 {{-- Comprobante de ingreso o de salida (tarjeta emergente). Recibe $recibo (datos guardados en la sesión; con 'es_ingreso' es el ticket de entrada) y $negocio. --}}
-@php $esIngreso = ! empty($recibo['es_ingreso']); @endphp
+@php
+    $esIngreso = ! empty($recibo['es_ingreso']);
+    $datosImpresion = $recibo + ['negocio' => $negocio->name, 'es_ingreso' => $esIngreso];
+    if (! $esIngreso) {
+        $datosImpresion['total'] = '$ ' . number_format($recibo['valor'], 0, ',', '.');
+    }
+@endphp
 @push('styles')
 <style>
     .rec-overlay {
@@ -71,17 +77,24 @@
         .rec-sello::before, .rec-sello::after { display: none; }
     }
 
-    /* Al imprimir sale solo el comprobante, en blanco y negro, como un ticket */
+    .rec-ajustes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+    .rec-ajustes label { display: flex; align-items: center; gap: 6px; margin: 0; text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+    .rec-ajustes select, .rec-ajustes input { width: auto; padding: 4px 8px; min-height: 32px; font-size: 12.5px; }
+    .rec-ajustes input { width: 76px; }
+    .rec-ajustes [hidden] { display: none; }
+    .rec-ayuda { margin-top: 8px; font-size: 12px; color: var(--muted); }
+
+    /* Al imprimir sale solo el ticket de texto, en negro y al ancho del papel */
+    #ticketPapel { display: none; }
     @media print {
-        html, body { background: #fff !important; min-height: 0 !important; }
-        body:has(> .rec-overlay) > :not(.rec-overlay) { display: none !important; }
-        .rec-overlay { position: static; width: 100%; display: block; padding: 0; background: #fff; backdrop-filter: none; opacity: 1; overflow: visible; }
-        .rec-card { max-width: 340px; margin: 0 auto; padding: 18px 8px; border-radius: 0; box-shadow: none; opacity: 1; transform: none;
-            --superficie: #fff; --superficie-alta: #f2f2f2; --linea: #000; --texto-suave: #222; --muted: #555; --acento-vis: #000; --floodlight: #000; --texto-acento: #fff; background: #fff; color: #000; }
-        .rec-card .escalon { opacity: 1; transform: none; animation: none; }
-        .rec-sello { display: none; }
-        .rec-total { background: #f2f2f2; border: 1px solid #000; }
-        .rec-botones { display: none !important; }
+        @page { margin: 0; }
+        html, body { background: #fff !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; }
+        body:has(> #ticketPapel) > :not(#ticketPapel) { display: none !important; }
+        #ticketPapel { display: block; width: var(--ancho-ticket, 48mm); max-width: 100%; margin: 0 auto; padding: 2mm 0 6mm; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
+        #ticketPapel .t-fuerte { font-weight: 700; }
+        #ticketPapel .t-grande { font-size: 20pt; font-weight: 800; letter-spacing: 1px; line-height: 1.2; }
+        #ticketPapel .t-medio { font-size: 12pt; font-weight: 800; }
+        #ticketPapel hr { border: 0; border-top: 1px dashed #000; margin: 2mm 0; }
     }
 </style>
 @endpush
@@ -126,6 +139,24 @@
             <button type="button" class="btn btn-secondary" id="recImprimir"><x-icon name="receipt" size="16" /> Imprimir</button>
             <button type="button" class="btn btn-primary" id="recCerrar"><x-icon name="check" /> Entendido</button>
         </div>
+
+        <div class="rec-ajustes">
+            <label>Papel
+                <select id="recPapel">
+                    <option value="58">58 mm</option>
+                    <option value="80">80 mm</option>
+                    <option value="otro">Otro</option>
+                </select>
+            </label>
+            <label id="recOtroCampo" hidden><input type="number" id="recOtro" min="40" max="210" step="1" aria-label="Ancho del papel en milímetros"> mm</label>
+            <label id="recModoCampo" hidden>Imprimir con
+                <select id="recModo">
+                    <option value="rawbt">Bluetooth (RawBT)</option>
+                    <option value="sistema">Sistema</option>
+                </select>
+            </label>
+        </div>
+        <div class="rec-ayuda" id="recAyuda" hidden></div>
     </div>
 </div>
 
@@ -145,12 +176,13 @@
         document.removeEventListener('keydown', teclas);
         overlay.classList.add('saliendo');
         document.body.style.overflow = '';
+        document.getElementById('ticketPapel')?.remove();
         setTimeout(() => overlay.remove(), sinMovimiento ? 0 : 320);
     }
     function teclas(e) {
         if (e.key === 'Escape') salir();
         if (e.key === 'Tab') {   // el foco se queda dentro del comprobante
-            const f = [...overlay.querySelectorAll('button')];
+            const f = [...overlay.querySelectorAll('button, select, input')].filter(x => x.offsetParent);
             const i = f.indexOf(document.activeElement);
             e.preventDefault();
             f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
@@ -159,7 +191,116 @@
     document.addEventListener('keydown', teclas);
     cerrar.addEventListener('click', salir);
     overlay.addEventListener('click', e => { if (e.target === overlay) salir(); });
-    document.getElementById('recImprimir').addEventListener('click', () => window.print());
+
+    // ---------- Impresión ---------- (el ajuste se guarda en cada celular o computador)
+    const datos = @json($datosImpresion);
+    const papel = document.getElementById('recPapel');
+    const otro = document.getElementById('recOtro');
+    const modo = document.getElementById('recModo');
+    const ayuda = document.getElementById('recAyuda');
+    const esAndroid = /Android/i.test(navigator.userAgent);
+    const esIphone = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const leer = (k, def) => { try { return localStorage.getItem(k) || def; } catch (e) { return def; } };
+    const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+    const ticket = document.createElement('div');
+    ticket.id = 'ticketPapel';
+    document.body.appendChild(ticket);
+
+    // Contenido del ticket, el mismo para los dos modos de impresión: [texto, estilo]; null = línea separadora
+    const lineas = [
+        [datos.negocio, 'fuerte'],
+        [datos.es_ingreso ? 'TICKET DE INGRESO' : 'COMPROBANTE DE SALIDA'],
+        null,
+        ['Placa'],
+        [datos.placa, 'grande'],
+        [datos.vehiculo],
+        null,
+        ...(datos.es_ingreso
+            ? [['Fecha y hora de ingreso'], [datos.entrada, 'medio']]
+            : [['Entrada: ' + datos.entrada], ['Salida: ' + datos.salida], ['Tiempo: ' + datos.duracion], null, ['TOTAL'], [datos.total, 'grande']]),
+        null,
+        ['Tarifa: ' + datos.tarifa],
+        ...(datos.atendio ? [['Atendió: ' + datos.atendio]] : []),
+        ...(datos.es_ingreso ? [['Conserve este ticket para retirar su vehículo.']] : [['¡Gracias por su visita!']]),
+    ];
+
+    lineas.forEach(l => {
+        const el = document.createElement(l ? 'div' : 'hr');
+        if (l) { el.textContent = l[0]; if (l[1]) el.className = 't-' + l[1]; }
+        ticket.appendChild(el);
+    });
+
+    const anchoPapel = () => {
+        const mm = Number(papel.value === 'otro' ? otro.value : papel.value);
+        return Math.min(210, Math.max(40, mm || 58));
+    };
+    const anchoUtil = () => anchoPapel() - (anchoPapel() < 70 ? 10 : 8);   // margen que la impresora no alcanza
+
+    // Comandos ESC/POS (el idioma de las impresoras térmicas). Sin tildes: cada marca usa una tabla distinta.
+    function escpos() {
+        const columnas = Math.floor(anchoUtil() * 8 / 12);   // 58 mm = 32 letras, 80 mm = 48
+        const limpiar = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[¡¿]/g, '').replace(/\s/g, ' ').replace(/[^\x20-\x7e]/g, '?');
+        const partir = (texto, max) => {
+            const filas = [''];
+            limpiar(texto).split(' ').filter(Boolean).forEach(p => {
+                const fila = filas[filas.length - 1];
+                if (fila && (fila + ' ' + p).length <= max) filas[filas.length - 1] = fila + ' ' + p;
+                else {
+                    if (fila) filas.push('');
+                    while (p.length > max) { filas[filas.length - 1] = p.slice(0, max); filas.push(''); p = p.slice(max); }
+                    filas[filas.length - 1] = p;
+                }
+            });
+            return filas;
+        };
+
+        let s = '\x1b@' + '\x1ba\x01';   // reiniciar y centrar
+        lineas.forEach(l => {
+            if (!l) { s += '-'.repeat(columnas) + '\n'; return; }
+            const [texto, estilo] = l;
+            const tamano = estilo === 'grande' ? 0x11 : estilo === 'medio' ? 0x01 : 0;   // doble ancho y alto / doble alto
+            s += '\x1bE' + (estilo ? '\x01' : '\x00') + '\x1d!' + String.fromCharCode(tamano);
+            s += partir(texto, tamano === 0x11 ? Math.floor(columnas / 2) : columnas).join('\n') + '\n';
+            s += '\x1d!\x00\x1bE\x00';
+        });
+        s += '\n\n\n';
+        if (anchoPapel() >= 70) s += '\x1dVB\x00';   // las de 80 mm suelen tener cortador
+
+        return s;
+    }
+
+    function ajustar() {
+        document.getElementById('recOtroCampo').hidden = papel.value !== 'otro';
+        ticket.style.setProperty('--ancho-ticket', anchoUtil() + 'mm');
+        let texto = '';
+        if (esAndroid && modo.value === 'rawbt') texto = 'Necesitas la app gratuita RawBT con la impresora emparejada por Bluetooth.';
+        if (esIphone) texto = 'En iPhone solo imprime en impresoras compatibles con AirPrint; la mayoría de las Bluetooth de 58 mm no lo son.';
+        ayuda.textContent = texto;
+        ayuda.hidden = !texto;
+    }
+
+    const guardado = leer('pq_papel', '58');
+    papel.value = ['58', '80'].includes(guardado) ? guardado : 'otro';
+    otro.value = guardado;
+    modo.value = leer('pq_modo', 'rawbt');
+    document.getElementById('recModoCampo').hidden = !esAndroid;
+    ajustar();
+
+    [papel, otro, modo].forEach(c => c.addEventListener('change', () => {
+        guardar('pq_papel', String(anchoPapel()));
+        guardar('pq_modo', modo.value);
+        ajustar();
+    }));
+
+    document.getElementById('recImprimir').addEventListener('click', () => {
+        if (esAndroid && modo.value === 'rawbt') {
+            // Se entrega a RawBT; si no está instalada, Android abre la tienda para instalarla
+            location.href = 'intent:base64,' + btoa(escpos()) + '#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;';
+        } else {
+            window.print();
+        }
+    });
 })();
 </script>
 @endpush
