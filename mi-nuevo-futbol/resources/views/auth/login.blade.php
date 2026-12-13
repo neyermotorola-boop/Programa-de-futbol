@@ -341,6 +341,8 @@
         }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
+            /* Sin animaciones el telón de llegada nunca se retiraría y taparía el login */
+            .llegada { display: none; }
         }
     </style>
 </head>
@@ -443,6 +445,8 @@
             requestAnimationFrame(() => telon.classList.add('cubre'));
             setTimeout(() => { location.href = tarjeta.href; }, 560);
         }));
+        // Al volver con el botón Atrás el navegador restaura la página con el telón puesto: se retira
+        addEventListener('pageshow', e => { if (e.persisted) telon.classList.remove('cubre'); });
     })();
     </script>
 @else
@@ -579,6 +583,15 @@
     <div class="llegada" aria-hidden="true"></div>
 
     <script>
+        // Respaldo: si el navegador no corre la animación (ahorro de batería, animaciones desactivadas),
+        // el telón de llegada se quita igual para que no deje la pantalla en negro.
+        (() => {
+            const llegada = document.querySelector('.llegada');
+            const quitar = () => llegada?.remove();
+            llegada?.addEventListener('animationend', quitar);
+            setTimeout(quitar, 1200);
+        })();
+
         try { localStorage.setItem('tipoNegocio', @json($tipo)); } catch (e) {}
 
         const clave = document.getElementById('password');
