@@ -136,63 +136,112 @@ class ReservaController extends Controller
         return $negocio;
     }
 
-    private function storeCanchas(User $negocio, string $slug, Request $request)
+    private function reglasCanchas(User $negocio): array
     {
-        $horaApertura = $negocio->hora_apertura;
-        $horaCierre = $negocio->hora_cierre;
-        $maxHoras = $negocio->max_horas_por_reserva;
-
-        $data = $request->validate([
+        return [
             'nombre_cliente' => ['required', 'string', 'max:100'],
             'telefono' => ['required', 'string', 'max:20', 'regex:/^[0-9]{7,15}$/'],
             'email_cliente' => ['nullable', 'email', 'max:120'],
             'cancha_id' => ['required', 'exists:canchas,id'],
             'fecha' => ['required', 'date_format:Y-m-d'],
             'hora_inicio' => ['required', 'date_format:H:i'],
-            'duracion_horas' => ['required', 'integer', 'min:1', "max:{$maxHoras}"],
-        ]);
+            'duracion_horas' => ['required', 'integer', 'min:1', 'max:' . $negocio->max_horas_por_reserva],
+        ];
+    }
 
+    private function storeCanchas(User $negocio, string $slug, Request $request)
+    {
+        $data = $request->validate($this->reglasCanchas($negocio));
+
+        [$reserva, $errores] = $this->crearReservaCancha($negocio, $data, false);
+        if (! $reserva) {
+            return back()->withErrors($errores)->withInput();
+        }
+
+        $cancha = $reserva->cancha;
+
+        return redirect()
+            ->route('reservas.index', $slug)
+            ->with('reserva_ok', $this->datosExito($reserva, ['etiqueta' => 'Cancha', 'recurso' => $cancha->nombre]))
+            ->with('exito', ($reserva->estado === 'confirmada' ? "¡Reserva confirmada! " : "¡Reserva recibida! ")
+                . "{$reserva->nombre_cliente}, tu cancha " . ($reserva->estado === 'confirmada' ? "está confirmada" : "quedó separada, pendiente de confirmación") . " para el "
+                . $reserva->fecha->format('d/m/Y') . " de " . substr($reserva->hora_inicio, 0, 5) . " a " . substr($reserva->hora_fin, 0, 5) . ".");
+    }
+
+    /**
+     * (Panel) El dueño registra por su cuenta la reserva de un cliente fijo. Queda confirmada de una vez,
+     * y pasa por las mismas reglas de cruces y horario que las reservas del público.
+     */
+    public function crear(Request $request)
+    {
+        $negocio = Auth::user();
+        abort_if($negocio->es_superadmin || $negocio->tipo_negocio === 'salon', 403);
+
+        $data = $request->validate($this->reglasCanchas($negocio));
+
+        [$reserva, $errores] = $this->crearReservaCancha($negocio, $data, true);
+        if (! $reserva) {
+            return redirect()
+                ->route('reservas.admin', ['fecha' => $data['fecha']])
+                ->withErrors($errores)
+                ->withInput()
+                ->with('abrir_nueva', true);
+        }
+
+        return redirect()
+            ->route('reservas.admin', ['fecha' => $data['fecha']])
+            ->with('exito', "Reserva de {$reserva->nombre_cliente} guardada y confirmada ({$reserva->radicado}): {$reserva->cancha->nombre}, "
+                . substr($reserva->hora_inicio, 0, 5) . ' a ' . substr($reserva->hora_fin, 0, 5) . '.');
+    }
+
+    /**
+     * Valida y guarda una reserva de cancha. Devuelve [Reserva, null] o [null, errores].
+     * $porNegocio = la hace el dueño desde el panel: queda confirmada, y puede tomar una hora del día
+     * de hoy que ya empezó (un cliente que llega o llama), pero nunca una fecha pasada ni un cruce.
+     */
+    private function crearReservaCancha(User $negocio, array $data, bool $porNegocio): array
+    {
         $cancha = Cancha::where('id', $data['cancha_id'])
             ->where('user_id', $negocio->id)
             ->where('activa', true)
             ->first();
 
         if (! $cancha) {
-            return back()->withErrors(['cancha_id' => 'Esa cancha no existe o no está disponible.'])->withInput();
+            return [null, ['cancha_id' => 'Esa cancha no existe o no está disponible.']];
         }
 
         // La rejilla de canchas es por horas en punto: así nunca quedan huecos de media hora imposibles de reservar
         if (! str_ends_with($data['hora_inicio'], ':00')) {
-            return back()->withErrors(['hora_inicio' => 'Las reservas empiezan en horas en punto.'])->withInput();
+            return [null, ['hora_inicio' => 'Las reservas empiezan en horas en punto.']];
         }
 
         if ($data['fecha'] < User::ahora()->toDateString()) {
-            return back()->withErrors(['fecha' => 'Esa fecha ya pasó. Por favor elige otra.'])->withInput();
+            return [null, ['fecha' => 'Esa fecha ya pasó. Por favor elige otra.']];
         }
 
         if (! $negocio->atiendeEl($data['fecha'])) {
-            return back()->withErrors(['fecha' => 'Ese día no hay atención. Por favor elige otra fecha.'])->withInput();
+            return [null, ['fecha' => 'Ese día no hay atención. Por favor elige otra fecha.']];
         }
 
-        $minimo = $negocio->horaMinimaReservable($data['fecha']);
-        if ($minimo !== null && $data['hora_inicio'] < $minimo) {
-            return back()->withErrors(['hora_inicio' => 'Esa hora ya pasó. Por favor elige una hora más adelante.'])->withInput();
+        if (! $porNegocio) {
+            $minimo = $negocio->horaMinimaReservable($data['fecha']);
+            if ($minimo !== null && $data['hora_inicio'] < $minimo) {
+                return [null, ['hora_inicio' => 'Esa hora ya pasó. Por favor elige una hora más adelante.']];
+            }
         }
 
         // El fin se calcula en minutos del día (no con horas de reloj): 22:00 + 3 h no puede "dar la vuelta" a 01:00 y colarse
         $inicioMin = AgendaSalon::minutos($data['hora_inicio']);
         $finMin = $inicioMin + (int) $data['duracion_horas'] * 60;
 
-        if ($inicioMin < AgendaSalon::minutos($horaApertura) || $finMin > AgendaSalon::minutos($horaCierre)) {
-            return back()->withErrors([
-                'hora_inicio' => "El horario de atención es de {$horaApertura} a {$horaCierre}, y la reserva completa debe caber en él.",
-            ])->withInput();
+        if ($inicioMin < AgendaSalon::minutos($negocio->hora_apertura) || $finMin > AgendaSalon::minutos($negocio->hora_cierre)) {
+            return [null, ['hora_inicio' => "El horario de atención es de {$negocio->hora_apertura} a {$negocio->hora_cierre}, y la reserva completa debe caber en él."]];
         }
 
         $inicio = Carbon::createFromTime(intdiv($inicioMin, 60), $inicioMin % 60);
         $fin = Carbon::createFromTime(intdiv($finMin, 60) % 24, $finMin % 60);
 
-        return DB::transaction(function () use ($data, $inicio, $fin, $cancha, $negocio, $slug, $inicioMin, $finMin) {
+        return DB::transaction(function () use ($data, $inicio, $fin, $cancha, $negocio, $porNegocio) {
             // Se bloquea la fila de la cancha: dos clientes que piden la misma hora a la vez se atienden de uno en uno.
             // (lockForUpdate sobre las reservas no basta: si todavía no existe ninguna, no hay filas que bloquear.)
             Cancha::whereKey($cancha->id)->lockForUpdate()->first();
@@ -206,9 +255,7 @@ class ReservaController extends Controller
                 ->exists();
 
             if ($cruce) {
-                return back()->withErrors([
-                    'hora_inicio' => 'Ese horario ya fue reservado. Por favor elige otra hora.',
-                ])->withInput();
+                return [null, ['hora_inicio' => 'Ese horario ya está reservado. Por favor elige otra hora.']];
             }
 
             $reserva = Reserva::create([
@@ -222,20 +269,16 @@ class ReservaController extends Controller
                 'hora_fin' => $fin->format('H:i:s'),
                 'duracion_horas' => $data['duracion_horas'],
                 'precio' => $cancha->precioTotal((int) $data['duracion_horas']),
-                'estado' => $negocio->confirmaSola() ? 'confirmada' : 'pendiente',
+                'estado' => ($porNegocio || $negocio->confirmaSola()) ? 'confirmada' : 'pendiente',
             ]);
             $reserva->update(['radicado' => Reserva::radicadoPara($negocio, $reserva->id)]);
+            $reserva->setRelation('cancha', $cancha);
 
             if ($reserva->estado === 'confirmada') {
                 $reserva->notificarConfirmacion();
             }
 
-            return redirect()
-                ->route('reservas.index', $slug)
-                ->with('reserva_ok', $this->datosExito($reserva, ['etiqueta' => 'Cancha', 'recurso' => $cancha->nombre]))
-                ->with('exito', ($reserva->estado === 'confirmada' ? "¡Reserva confirmada! " : "¡Reserva recibida! ")
-                    . "{$reserva->nombre_cliente}, tu cancha " . ($reserva->estado === 'confirmada' ? "está confirmada" : "quedó separada, pendiente de confirmación") . " para el "
-                    . $reserva->fecha->format('d/m/Y') . " de " . $inicio->format('H:i') . " a " . $fin->format('H:i') . ".");
+            return [$reserva, null];
         });
     }
 
@@ -247,6 +290,7 @@ class ReservaController extends Controller
         $r->loadMissing('usuario');
 
         return $extra + [
+            'negocio' => $r->usuario?->name,
             'radicado' => $r->radicado,
             'cliente' => $r->nombre_cliente,
             'confirmada' => $r->estado === 'confirmada',
@@ -399,6 +443,7 @@ class ReservaController extends Controller
             'reservas' => $reservas,
             'fecha' => $fecha,
             'negocio' => $negocio,
+            'canchasActivas' => Cancha::where('user_id', $negocio->id)->where('activa', true)->orderBy('nombre')->get(['id', 'nombre']),
         ]);
     }
 

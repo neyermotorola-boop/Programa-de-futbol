@@ -22,6 +22,10 @@
 
 @push('styles')
 <style>
+    .nueva-reserva summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; }
+    .nueva-reserva summary::-webkit-details-marker { display: none; }
+    .nueva-reserva summary .ico-caja { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--primario-vis) 14%, transparent); color: var(--primario-vis); }
+    .nueva-reserva summary small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
     .selector-fecha { display: flex; align-items: center; gap: 8px; }
     .selector-fecha form { margin: 0; }
     .selector-fecha input[type=date] { width: auto; min-width: 170px; }
@@ -107,6 +111,47 @@
     @if ($errors->has('reserva'))
         <div class="alerta alerta-error" role="alert"><x-icon name="alert-circle" /> <div>{{ $errors->first('reserva') }}</div></div>
     @endif
+
+    @unless ($esSalon)
+        @php $abrir = session('abrir_nueva') || $errors->any(); @endphp
+        <details class="tarjeta nueva-reserva" style="margin-bottom:20px" @if ($abrir) open @endif>
+            <summary><span class="ico-caja"><x-icon name="plus" size="18" /></span>
+                <span><strong>Nueva reserva</strong><small>Para tus clientes fijos o los que te llaman: queda confirmada de una vez.</small></span>
+            </summary>
+            @if ($errors->any() && ! $errors->has('reserva'))
+                <div class="alerta alerta-error" role="alert" style="margin:16px 0 0"><x-icon name="alert-circle" /> <div>@foreach ($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div></div>
+            @endif
+            <form method="POST" action="{{ route('reservas.crear') }}" style="margin-top:18px">
+                @csrf
+                <div class="grid-2">
+                    <div class="campo"><label for="nr_nombre">Nombre del cliente</label><input id="nr_nombre" name="nombre_cliente" value="{{ old('nombre_cliente') }}" maxlength="100" required></div>
+                    <div class="campo"><label for="nr_tel">Teléfono</label><input id="nr_tel" name="telefono" value="{{ old('telefono') }}" inputmode="numeric" pattern="[0-9]{7,15}" maxlength="15" placeholder="3001234567" required></div>
+                </div>
+                <div class="grid-2">
+                    <div class="campo"><label for="nr_cancha">Cancha</label>
+                        <select id="nr_cancha" name="cancha_id" required>
+                            @foreach ($canchasActivas as $c)<option value="{{ $c->id }}" @selected((int) old('cancha_id') === $c->id)>{{ $c->nombre }}</option>@endforeach
+                        </select></div>
+                    <div class="campo"><label for="nr_fecha">Fecha</label><input id="nr_fecha" type="date" name="fecha" value="{{ old('fecha', $fecha) }}" min="{{ now(config('canchas.zona', 'America/Bogota'))->toDateString() }}" required></div>
+                </div>
+                <div class="grid-2">
+                    <div class="campo"><label for="nr_hora">Hora de inicio</label>
+                        <select id="nr_hora" name="hora_inicio" required>
+                            @for ($h = (int) $negocio->hora_apertura; $h < (int) $negocio->hora_cierre; $h++)
+                                @php $hh = sprintf('%02d:00', $h); @endphp
+                                <option value="{{ $hh }}" @selected(old('hora_inicio') === $hh)>{{ date('g:i A', strtotime($hh)) }}</option>
+                            @endfor
+                        </select></div>
+                    <div class="campo"><label for="nr_dur">Duración</label>
+                        <select id="nr_dur" name="duracion_horas" required>
+                            @for ($i = 1; $i <= $negocio->max_horas_por_reserva; $i++)<option value="{{ $i }}" @selected((int) old('duracion_horas', 1) === $i)>{{ $i }} {{ $i === 1 ? 'hora' : 'horas' }}</option>@endfor
+                        </select></div>
+                </div>
+                <div class="campo"><label for="nr_mail">Correo <span class="ayuda-inline">(opcional, para enviarle la confirmación)</span></label><input id="nr_mail" type="email" name="email_cliente" value="{{ old('email_cliente') }}" maxlength="120"></div>
+                <button class="btn btn-primary" type="submit"><x-icon name="check" /> Guardar y confirmar reserva</button>
+            </form>
+        </details>
+    @endunless
 
     <div class="stats">
         <div class="stat">

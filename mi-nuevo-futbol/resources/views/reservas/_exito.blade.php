@@ -107,11 +107,12 @@
         </div>
 
         <p class="exito-nota escalon" style="--n:5">
-            Guarda tu número de radicado: lo necesitarás si quieres consultar o cambiar tu cita.
+            <b>Guarda esta reserva:</b> toma un pantallazo o descarga tu comprobante. Lo necesitarás si quieres consultar o cambiar tu cita.
             @if ($ok['correo'])<br>Te enviamos la confirmación a <b>{{ $ok['correo'] }}</b>.@elseif (! $ok['confirmada'])<br>El negocio confirmará tu cita muy pronto.@endif
         </p>
 
-        <button type="button" class="btn btn-primary btn-block escalon" style="--n:6" id="exitoCerrar"><x-icon name="check" /> Entendido</button>
+        <button type="button" class="btn btn-primary btn-block escalon" style="--n:6" id="exitoGuardar"><x-icon name="download" /> Guardar comprobante</button>
+        <button type="button" class="btn btn-secondary btn-block escalon" style="--n:7; margin-top:10px" id="exitoCerrar"><x-icon name="check" /> Entendido</button>
     </div>
 </div>
 
@@ -135,11 +136,77 @@
     }
     function teclas(e) {
         if (e.key === 'Escape') salir();
-        if (e.key === 'Tab') { e.preventDefault(); cerrar.focus(); }   // el foco se queda dentro del pop-up
+        if (e.key === 'Tab') {   // el foco se queda dentro del pop-up
+            const foco = [...overlay.querySelectorAll('button')];
+            const i = foco.indexOf(document.activeElement);
+            e.preventDefault();
+            foco[(i + (e.shiftKey ? -1 : 1) + foco.length) % foco.length].focus();
+        }
     }
     document.addEventListener('keydown', teclas);
     cerrar.addEventListener('click', salir);
     overlay.addEventListener('click', e => { if (e.target === overlay) salir(); });
+
+
+    // Comprobante: se dibuja como imagen PNG en el propio celular (sin servidor) para guardarla o compartirla
+    const ok = @json($ok);
+    document.getElementById('exitoGuardar').addEventListener('click', async () => {
+        const estilo = getComputedStyle(document.documentElement);
+        const v = (n, d) => (estilo.getPropertyValue(n) || '').trim() || d;
+        const verde = v('--primario-vis', '#1f8f4a'), fondo = v('--superficie', '#14231a'), texto = v('--linea', '#ffffff');
+        const W = 1080, H = 1500, c = document.createElement('canvas');
+        c.width = W; c.height = H;
+        const x = c.getContext('2d');
+        const fuente = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        const ajustar = (t, max, px, peso) => { let n = px; do { x.font = `${peso} ${n}px ${fuente}`; n -= 2; } while (x.measureText(t).width > max && n > 24); };
+
+        // Fondo y tarjeta
+        x.fillStyle = v('--fondo', '#0b1510'); x.fillRect(0, 0, W, H);
+        const g = x.createLinearGradient(0, 0, W, 420); g.addColorStop(0, verde); g.addColorStop(1, v('--turf', '#14532d'));
+        x.fillStyle = g; x.fillRect(0, 0, W, 420);
+        x.fillStyle = fondo; x.beginPath(); x.roundRect(60, 300, W - 120, H - 400, 48); x.fill();
+
+        // Sello de verificación
+        x.fillStyle = '#fff'; x.beginPath(); x.arc(W / 2, 300, 92, 0, 7); x.fill();
+        x.strokeStyle = verde; x.lineWidth = 22; x.lineCap = 'round'; x.lineJoin = 'round';
+        x.beginPath(); x.moveTo(W / 2 - 40, 304); x.lineTo(W / 2 - 10, 336); x.lineTo(W / 2 + 44, 270); x.stroke();
+
+        x.textAlign = 'center';
+        x.fillStyle = '#fff'; ajustar(ok.negocio || '', W - 200, 48, 700); x.fillText(ok.negocio || '', W / 2, 120);
+        x.fillStyle = 'rgba(255,255,255,.8)'; x.font = `500 30px ${fuente}`; x.fillText('COMPROBANTE DE RESERVA', W / 2, 175);
+
+        x.fillStyle = texto; x.font = `800 58px ${fuente}`; x.fillText('¡Reserva ' + (ok.confirmada ? 'confirmada' : 'recibida') + '!', W / 2, 500);
+        ajustar(`Gracias, ${ok.cliente}`, W - 220, 36, 500); x.fillStyle = 'rgba(255,255,255,.7)'; x.fillText(`Gracias, ${ok.cliente}`, W / 2, 560);
+
+        // Radicado
+        x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.roundRect(120, 610, W - 240, 170, 28); x.fill();
+        x.fillStyle = 'rgba(255,255,255,.6)'; x.font = `700 24px ${fuente}`; x.fillText('NÚMERO DE RADICADO', W / 2, 660);
+        x.fillStyle = texto; ajustar(ok.radicado, W - 300, 70, 800); x.fillText(ok.radicado, W / 2, 740);
+
+        // Detalles
+        const filas = [[ok.etiqueta || 'Reserva', ok.recurso], ...(ok.profesional ? [['Profesional', ok.profesional]] : []), ['Fecha', ok.fecha], ['Horario', ok.hora], ['Estado', ok.confirmada ? 'Confirmada' : 'Pendiente de confirmación']];
+        let y = 850;
+        filas.forEach(([k, val]) => {
+            x.textAlign = 'left'; x.fillStyle = 'rgba(255,255,255,.55)'; x.font = `600 28px ${fuente}`; x.fillText(k, 130, y);
+            x.textAlign = 'right'; x.fillStyle = texto; ajustar(String(val), W - 560, 32, 700); x.fillText(String(val), W - 130, y);
+            x.strokeStyle = 'rgba(255,255,255,.1)'; x.lineWidth = 2; x.beginPath(); x.moveTo(130, y + 30); x.lineTo(W - 130, y + 30); x.stroke();
+            y += 88;
+        });
+
+        x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,.6)'; x.font = `500 26px ${fuente}`;
+        x.fillText('Presenta este comprobante al llegar.', W / 2, H - 150);
+        x.fillText('¡Gracias por reservar con nosotros!', W / 2, H - 108);
+
+        const nombre = `reserva-${ok.radicado}.png`;
+        const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+        const archivo = new File([blob], nombre, { type: 'image/png' });
+        try {
+            // En el celular abre el menú de compartir/guardar (galería, WhatsApp...)
+            if (navigator.canShare?.({ files: [archivo] })) { await navigator.share({ files: [archivo], title: 'Mi reserva' }); return; }
+        } catch (err) { if (err.name === 'AbortError') return; }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    });
 
     // Copiar el radicado
     const copiar = document.getElementById('exitoCopiar');

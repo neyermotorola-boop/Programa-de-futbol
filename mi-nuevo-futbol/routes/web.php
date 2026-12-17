@@ -64,6 +64,7 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
     Route::get('/admin/semana', [ReservaController::class, 'semana'])->name('reservas.semana');
     Route::get('/admin/dashboard', [DashboardController::class, 'index'])->name('dashboard.index');
     Route::get('/admin/dashboard/excel', [DashboardController::class, 'excel'])->name('dashboard.excel');
+    Route::post('/admin/reservas', [ReservaController::class, 'crear'])->name('reservas.crear');
     Route::post('/admin/reservas/{reserva}/confirmar', [ReservaController::class, 'confirmar'])->name('reservas.confirmar');
     Route::post('/admin/reservas/{reserva}/cancelar', [ReservaController::class, 'cancelar'])->name('reservas.cancelar');
 

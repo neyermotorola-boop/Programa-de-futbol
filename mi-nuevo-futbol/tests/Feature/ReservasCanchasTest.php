@@ -27,7 +27,7 @@ class ReservasCanchasTest extends TestCase
         $this->negocio = User::create([
             'name' => 'Canchas Prueba', 'email' => 'c@prueba.com', 'password' => 'secreto123',
             'slug' => 'canchas-prueba', 'tipo_negocio' => 'canchas',
-            'hora_apertura' => '06:00', 'hora_cierre' => '23:00', 'max_horas_por_reserva' => 4,
+            'hora_apertura' => '06:00', 'hora_cierre' => '23:00', 'max_horas_por_reserva' => 4, 'activo' => true,
         ]);
         $this->cancha = Cancha::create(['user_id' => $this->negocio->id, 'nombre' => 'Cancha 1', 'activa' => true]);
     }
@@ -149,5 +149,45 @@ class ReservasCanchasTest extends TestCase
         $this->actingAs($this->negocio)->post("/admin/reservas/{$reserva->id}/confirmar");
 
         $this->assertSame('cancelada', $reserva->fresh()->estado);
+    }
+
+    public function test_el_dueno_registra_una_reserva_fija_ya_confirmada(): void
+    {
+        $this->actingAs($this->negocio)->post('/admin/reservas', [
+            'nombre_cliente' => 'Equipo Fijo', 'telefono' => '3001234567', 'cancha_id' => $this->cancha->id,
+            'fecha' => self::FECHA, 'hora_inicio' => '19:00', 'duracion_horas' => 2,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $r = Reserva::first();
+        $this->assertSame('confirmada', $r->estado);
+        $this->assertNotEmpty($r->radicado);
+
+        // Y ese horario queda bloqueado también para el público
+        $this->reservar('20:00')->assertSessionHasErrors('hora_inicio');
+    }
+
+    public function test_el_dueno_tampoco_puede_cruzar_horarios(): void
+    {
+        $this->reservar('19:00');
+        $this->actingAs($this->negocio)->post('/admin/reservas', [
+            'nombre_cliente' => 'Equipo Fijo', 'telefono' => '3001234567', 'cancha_id' => $this->cancha->id,
+            'fecha' => self::FECHA, 'hora_inicio' => '19:00', 'duracion_horas' => 1,
+        ])->assertSessionHasErrors('hora_inicio');
+
+        $this->assertSame(1, $this->total());
+    }
+
+    public function test_el_panel_muestra_el_formulario_de_nueva_reserva(): void
+    {
+        $this->actingAs($this->negocio)->get('/admin/reservas')->assertOk()->assertSee('Nueva reserva');
+    }
+
+    public function test_el_popup_ofrece_guardar_el_comprobante(): void
+    {
+        $this->reservar('10:00')->assertSessionHas('reserva_ok');
+        $this->followingRedirects()->post('/reservas/canchas-prueba', [
+            'nombre_cliente' => 'Cliente', 'telefono' => '3001234567', 'cancha_id' => $this->cancha->id,
+            'fecha' => self::FECHA, 'hora_inicio' => '12:00', 'duracion_horas' => 1,
+        ])->assertSee('Guardar comprobante')->assertSee('Canchas Prueba');
     }
 }
