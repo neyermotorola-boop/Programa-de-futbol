@@ -90,4 +90,31 @@ class RespaldoTest extends TestCase
     {
         $this->assertFalse(config('canchas.disenos_activos'));
     }
+
+    public function test_el_respaldo_nocturno_se_envia_por_correo_con_la_clave(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->datos();
+        config(['canchas.cron_secret' => 'clave-larga-123', 'canchas.respaldo_email' => 'dueno@correo.com']);
+
+        $this->getJson('/cron/respaldo')->assertStatus(403);
+        $this->getJson('/cron/respaldo', ['Authorization' => 'Bearer mala'])->assertStatus(403);
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+
+        $this->getJson('/cron/respaldo', ['Authorization' => 'Bearer clave-larga-123'])->assertOk()->assertJsonPath('ok', true);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\RespaldoDiario::class, fn ($m) => $m->hasTo('dueno@correo.com') && count($m->attachments()) === 1);
+        $this->assertSame([], Respaldo::listar());   // no deja copia en el servidor
+    }
+
+    public function test_sin_clave_configurada_la_direccion_no_existe(): void
+    {
+        config(['canchas.cron_secret' => null]);
+        $this->getJson('/cron/respaldo', ['Authorization' => 'Bearer algo'])->assertStatus(404);
+    }
+
+    public function test_si_el_correo_no_esta_configurado_avisa_el_error(): void
+    {
+        config(['canchas.cron_secret' => 'k', 'canchas.respaldo_email' => 'a@b.com', 'mail.default' => 'log']);
+        $this->getJson('/cron/respaldo', ['Authorization' => 'Bearer k'])->assertStatus(503);
+    }
 }

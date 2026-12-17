@@ -14,6 +14,11 @@ return [
     // Para encenderla: DISENOS_ACTIVOS=true. Ojo: esas fotos se guardan como archivos, no en la base de datos.
     'disenos_activos' => (bool) env('DISENOS_ACTIVOS', false),
 
+    // Respaldo nocturno por correo. CRON_SECRET: clave que debe traer quien llama a /cron/respaldo.
+    // RESPALDO_EMAIL: a dónde llega el respaldo (si no se define, al correo del superadmin).
+    'cron_secret' => env('CRON_SECRET'),
+    'respaldo_email' => env('RESPALDO_EMAIL') ?: env('SUPERADMIN_EMAIL'),
+
     // Cuenta maestra que crea el SuperAdminSeeder. En producción define SUPERADMIN_PASSWORD
     // (si no, se genera una clave aleatoria y se muestra una sola vez en el registro del despliegue).
     'superadmin' => [

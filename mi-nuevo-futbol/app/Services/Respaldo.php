@@ -16,17 +16,26 @@ class Respaldo
     /** Tablas temporales que no son información del negocio. */
     private const IGNORAR = ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'migrations', 'password_reset_tokens'];
 
+    /** Carpeta de respaldos. En hostings con disco de solo lectura (Vercel) se usa la carpeta temporal. */
     public static function carpeta(): string
     {
-        return storage_path('app/respaldos');
+        $carpeta = storage_path('app/respaldos');
+        if ((is_dir($carpeta) || @mkdir($carpeta, 0775, true)) && is_writable($carpeta)) {
+            return $carpeta;
+        }
+
+        $temporal = sys_get_temp_dir() . '/respaldos';
+        if (! is_dir($temporal)) {
+            @mkdir($temporal, 0775, true);
+        }
+
+        return $temporal;
     }
 
-    /** Crea un respaldo nuevo y devuelve la ruta del archivo. */
-    public static function crear(): string
+    /** Crea un respaldo nuevo (de la base indicada, o la principal) y devuelve la ruta del archivo. */
+    public static function crear(?string $conexion = null): string
     {
-        if (! is_dir(self::carpeta())) {
-            mkdir(self::carpeta(), 0775, true);
-        }
+        $db = DB::connection($conexion);
 
         $ruta = self::carpeta() . '/respaldo-' . now()->format('Ymd-His') . '.json.gz';
         $gz = gzopen($ruta . '.tmp', 'wb6');
@@ -35,11 +44,11 @@ class Respaldo
         }
 
         try {
-            $tablas = self::tablas();
+            $tablas = self::tablas($conexion);
             gzwrite($gz, json_encode(['meta' => ['fecha' => now()->toIso8601String(), 'tablas' => $tablas]]) . "\n");
 
             foreach ($tablas as $tabla) {
-                foreach (DB::table($tabla)->cursor() as $fila) {
+                foreach ($db->table($tabla)->cursor() as $fila) {
                     gzwrite($gz, json_encode(['t' => $tabla, 'r' => $fila], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
                 }
             }
@@ -58,8 +67,11 @@ class Respaldo
      *
      * @return array<string,int> filas restauradas por tabla
      */
-    public static function restaurar(string $ruta): array
+    public static function restaurar(string $ruta, ?string $conexion = null): array
     {
+        $db = DB::connection($conexion);
+        $esquema = Schema::connection($conexion);
+
         $gz = @gzopen($ruta, 'rb');
         if (! $gz) {
             throw new RuntimeException("No se pudo abrir el respaldo: {$ruta}");
@@ -74,18 +86,18 @@ class Respaldo
         $conteo = [];
         $columnas = [];
 
-        Schema::disableForeignKeyConstraints();
+        $esquema->disableForeignKeyConstraints();
         try {
-            DB::transaction(function () use ($gz, $cabecera, &$conteo, &$columnas) {
+            $db->transaction(function () use ($gz, $cabecera, $db, $esquema, &$conteo, &$columnas) {
                 // SQLite: las llaves foráneas se revisan al terminar, no fila por fila (el orden de las tablas no importa)
-                if (DB::getDriverName() === 'sqlite') {
-                    DB::statement('PRAGMA defer_foreign_keys = ON');
+                if ($db->getDriverName() === 'sqlite') {
+                    $db->statement('PRAGMA defer_foreign_keys = ON');
                 }
 
                 foreach ($cabecera['meta']['tablas'] as $tabla) {
-                    if (Schema::hasTable($tabla)) {
-                        DB::table($tabla)->delete();
-                        $columnas[$tabla] = array_flip(Schema::getColumnListing($tabla));
+                    if ($esquema->hasTable($tabla)) {
+                        $db->table($tabla)->delete();
+                        $columnas[$tabla] = array_flip($esquema->getColumnListing($tabla));
                         $conteo[$tabla] = 0;
                     }
                 }
@@ -96,12 +108,12 @@ class Respaldo
                         continue;
                     }
                     // Solo las columnas que existen hoy: un respaldo viejo sigue funcionando tras una actualización
-                    DB::table($dato['t'])->insert(array_intersect_key($dato['r'], $columnas[$dato['t']]));
+                    $db->table($dato['t'])->insert(array_intersect_key($dato['r'], $columnas[$dato['t']]));
                     $conteo[$dato['t']]++;
                 }
             });
         } finally {
-            Schema::enableForeignKeyConstraints();
+            $esquema->enableForeignKeyConstraints();
             gzclose($gz);
         }
 
@@ -130,9 +142,9 @@ class Respaldo
         return $borrados;
     }
 
-    private static function tablas(): array
+    private static function tablas(?string $conexion = null): array
     {
-        return collect(Schema::getTables())->pluck('name')
+        return collect(Schema::connection($conexion)->getTables())->pluck('name')
             ->reject(fn ($t) => in_array($t, self::IGNORAR, true) || str_starts_with($t, 'sqlite_'))
             ->values()->all();
     }

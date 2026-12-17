@@ -1,0 +1,21 @@
+# Cada noche (3:00 a. m. hora de Colombia) pide a la página que genere el respaldo y lo envíe por correo.
+# Requiere el secreto CRON_SECRET en GitHub (Settings → Secrets and variables → Actions), igual al CRON_SECRET de Vercel.
+name: Respaldo diario por correo
+
+on:
+  schedule:
+    - cron: '0 8 * * *'   # 08:00 UTC = 03:00 Colombia
+  workflow_dispatch:       # también se puede lanzar a mano desde la pestaña Actions
+
+jobs:
+  respaldo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pedir el respaldo a la página
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITIO: ${{ vars.SITIO_URL || 'https://programa-de-futbol-36rb.vercel.app' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "Falta el secreto CRON_SECRET en GitHub"; exit 1; fi
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            -H "Authorization: Bearer $CRON_SECRET" "$SITIO/cron/respaldo"

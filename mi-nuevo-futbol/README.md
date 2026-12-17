@@ -83,3 +83,20 @@ Guarda copias del respaldo **fuera** del servidor (tu PC, Google Drive): un resp
 
 **Fotos:** solo se usan los logos (se guardan dentro de la base de datos, así que entran en el respaldo).
 La foto del diseño de uñas está apagada (`DISENOS_ACTIVOS=false`).
+
+**Copia de la base real (Vercel) en Docker**
+
+Vercel guarda los datos en una base de datos externa. Docker no se "conecta" a Vercel: trae una copia de esa base.
+Pon en `docker.env` las variables `PROD_DB_*` (se copian de Vercel → Settings → Environment Variables; mejor con un usuario de solo lectura) y:
+
+- Cada día a las 3:30 a. m. Docker descarga una copia a su volumen de respaldos.
+- A mano: `docker compose -f docker-compose.prod.yml exec app php artisan respaldo:traer-produccion`
+- Además dejarla cargada en la base local de Docker: agrega `--cargar-local` (nunca escribe en producción).
+
+**Respaldo nocturno por correo (Vercel → tu correo → Docker)**
+
+1. GitHub Actions (`.github/workflows/respaldo-diario.yml`) llama cada noche a `/cron/respaldo` de la página, con una clave.
+2. La página genera el respaldo y lo envía por correo, adjunto, a `RESPALDO_EMAIL` (o, si no está, a `SUPERADMIN_EMAIL`).
+3. Variables en Vercel: `CRON_SECRET` (una clave larga) y, si quieres otro destino, `RESPALDO_EMAIL`. El correo debe estar configurado (`MAIL_MAILER` distinto de `log`).
+4. En GitHub: secreto `CRON_SECRET` con la misma clave. Se puede probar a mano en la pestaña Actions → "Respaldo diario por correo" → Run workflow.
+5. Para cargar un respaldo recibido en Docker: `.\docker\restaurar-respaldo.ps1 "C:\ruta\respaldo-....json.gz"`.

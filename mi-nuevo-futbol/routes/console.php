@@ -13,3 +13,8 @@ Schedule::command('parqueadero:avisar-mensualidades')->dailyAt('07:00')->timezon
 
 // Todos los días a las 3 a. m. (hora de Colombia): respaldo completo de la información (se guardan los últimos 14)
 Schedule::command('respaldo:crear')->dailyAt('03:00')->timezone('America/Bogota');
+
+// Si Docker tiene configurada la base real (PROD_DB_HOST), cada día a las 3:30 a. m. trae una copia de ella
+if (env('PROD_DB_HOST')) {
+    Schedule::command('respaldo:traer-produccion')->dailyAt('03:30')->timezone('America/Bogota');
+}

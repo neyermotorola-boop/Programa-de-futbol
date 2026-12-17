@@ -64,6 +64,23 @@ return [
             ]) : [],
         ],
 
+        // Base de datos REAL (la que usa Vercel). Solo se usa para traer copias de seguridad; nunca se escribe en ella.
+        'produccion' => [
+            'driver' => 'mysql',
+            'host' => env('PROD_DB_HOST'),
+            'port' => env('PROD_DB_PORT', '3306'),
+            'database' => env('PROD_DB_DATABASE'),
+            'username' => env('PROD_DB_USERNAME'),
+            'password' => env('PROD_DB_PASSWORD', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'strict' => true,
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                Mysql::ATTR_SSL_CA => env('PROD_DB_SSL_CA'),
+            ]) : [],
+        ],
+
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),
