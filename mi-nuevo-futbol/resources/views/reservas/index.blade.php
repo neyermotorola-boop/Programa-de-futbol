@@ -255,6 +255,7 @@
                         <input type="hidden" name="profesional_id" id="profesional_id" value="{{ old('profesional_id', 'cualquiera') }}">
                     </section>
 
+                    @if (config('canchas.disenos_activos'))
                     <section class="tarjeta" id="tarjetaDiseno" hidden>
                         <div class="tarjeta-titulo"><span class="ico-caja"><x-icon name="sparkles" size="16" /></span><h2>Tu diseño de uñas <small>Sube una foto y mira cómo quedaría</small></h2></div>
                         <div class="diseno" id="diseno">
@@ -275,6 +276,7 @@
                             <p class="ayuda" style="margin:10px 0 0;font-size:12px">Es una vista de ejemplo. El resultado final puede variar un poco; la profesional verá tu foto.</p>
                         </div>
                     </section>
+                    @endif
                 @else
                     <section class="tarjeta">
                         <div class="tarjeta-titulo"><span class="paso">1</span><h2>Elige tu cancha</h2></div>
@@ -401,7 +403,7 @@
 @unless ($esSalon)
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="{{ asset('js/cancha3d.js') }}"></script>
-@else
+@elseif (config('canchas.disenos_activos'))
     <script src="{{ asset('js/diseno-unas.js') }}"></script>
 @endunless
 <script>

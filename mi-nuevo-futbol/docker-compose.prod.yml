@@ -1,0 +1,50 @@
+# Aplicación + base de datos MySQL con la información guardada en volúmenes de Docker.
+# Los volúmenes sobreviven a las actualizaciones, a reconstruir la imagen y a reiniciar:
+# solo se borran si tú ejecutas "docker compose down -v".
+#
+# Uso:  copy docker.env.example docker.env   (y edita las claves)
+#       docker compose -f docker-compose.prod.yml --env-file docker.env up -d --build
+services:
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile.vercel
+        restart: unless-stopped
+        env_file: docker.env
+        environment:
+            DB_CONNECTION: mysql
+            DB_HOST: mysql
+            DB_PORT: 3306
+            DB_DATABASE: ${DB_DATABASE:-canchas}
+            DB_USERNAME: ${DB_USERNAME:-canchas}
+            DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en docker.env}
+            RUN_MIGRATIONS: 1      # crea/actualiza las tablas al arrancar (sin borrar datos)
+            RUN_SCHEDULER: 1       # avisos de mensualidades y respaldo diario a las 3 a. m.
+        ports:
+            - '${APP_PORT:-8080}:80'
+        volumes:
+            - respaldos:/var/www/html/storage/app/respaldos
+            - uploads:/var/www/html/public/uploads
+        depends_on:
+            mysql:
+                condition: service_healthy
+    mysql:
+        image: 'mysql:8.4'
+        restart: unless-stopped
+        environment:
+            MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Define DB_ROOT_PASSWORD en docker.env}
+            MYSQL_DATABASE: ${DB_DATABASE:-canchas}
+            MYSQL_USER: ${DB_USERNAME:-canchas}
+            MYSQL_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en docker.env}
+            TZ: America/Bogota
+        volumes:
+            - mysql-data:/var/lib/mysql      # AQUÍ vive toda la información
+        healthcheck:
+            test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '-p${DB_ROOT_PASSWORD}']
+            interval: 5s
+            timeout: 5s
+            retries: 20
+volumes:
+    mysql-data:
+    respaldos:
+    uploads:

@@ -7,6 +7,7 @@ use App\Models\CategoriaCancha;
 use App\Models\Servicio;
 use App\Models\TipoVehiculo;
 use App\Models\User;
+use App\Services\Respaldo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,16 @@ use Illuminate\Support\Str;
 
 class SuperAdminController extends Controller
 {
+    /** Descarga un respaldo completo y actual de toda la información de la plataforma. */
+    public function respaldo()
+    {
+        $this->verificarAcceso();
+
+        $ruta = Respaldo::crear();
+
+        return response()->download($ruta, basename($ruta));
+    }
+
     /**
      * Solo el super admin puede usar cualquier método de este controlador.
      */

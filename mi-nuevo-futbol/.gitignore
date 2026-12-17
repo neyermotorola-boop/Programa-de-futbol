@@ -28,3 +28,6 @@ Thumbs.db
 
 # Archivos que suben los clientes (logos, fotos): no se versionan
 /public/uploads
+
+# Claves del despliegue con Docker
+docker.env

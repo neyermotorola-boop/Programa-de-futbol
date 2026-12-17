@@ -15,7 +15,7 @@ fi
 
 # Carpeta de subidas (logos, fotos, diseños). En Railway va montada como Volume,
 # que llega vacío la primera vez: hay que crear las subcarpetas y dar permisos.
-mkdir -p public/uploads/logos public/uploads/canchas public/uploads/disenos
+mkdir -p public/uploads/logos public/uploads/canchas public/uploads/disenos storage/app/respaldos
 chown -R www-data:www-data public/uploads storage bootstrap/cache
 
 # Cachés de producción (se calculan aquí porque dependen de las variables de entorno)

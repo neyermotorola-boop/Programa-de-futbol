@@ -497,7 +497,7 @@
                                 <div class="control"><x-icon name="timer" /><input type="number" name="margen_minutos" min="0" max="120" step="5" value="{{ $servicio->margen_minutos }}" placeholder="Según el negocio ({{ $negocio->margen_minutos ?? 0 }})"></div>
                                 <div class="ayuda">Minutos libres tras este servicio para limpiar o preparar. Vacío = el margen general del negocio.</div></div>
                             <div class="switches">
-                                <label class="switch"><input type="checkbox" name="permite_diseno" value="1" @checked($servicio->permite_diseno)><span class="riel"></span> Pedir foto del diseño (uñas)</label>
+                                @if (config('canchas.disenos_activos'))<label class="switch"><input type="checkbox" name="permite_diseno" value="1" @checked($servicio->permite_diseno)><span class="riel"></span> Pedir foto del diseño (uñas)</label>@endif
                             </div>
                             <div class="recurso-pie">
                                 <label class="switch" style="margin-right:auto"><input type="checkbox" name="activo" value="1" @checked($servicio->activo)><span class="riel"></span> Activo</label>
@@ -537,7 +537,7 @@
                             <div class="control"><x-icon name="timer" /><input type="number" name="margen_minutos" min="0" max="120" step="5" placeholder="Según el negocio ({{ $negocio->margen_minutos ?? 0 }})"></div>
                             <div class="ayuda">Minutos libres tras este servicio para limpiar o preparar. Vacío = el margen general del negocio.</div></div>
                         <div class="switches">
-                            <label class="switch"><input type="checkbox" name="permite_diseno" value="1"><span class="riel"></span> Pedir foto del diseño (uñas)</label>
+                            @if (config('canchas.disenos_activos'))<label class="switch"><input type="checkbox" name="permite_diseno" value="1"><span class="riel"></span> Pedir foto del diseño (uñas)</label>@endif
                         </div>
                         <input type="hidden" name="activo" value="1">
                         <div class="recurso-pie"><button type="submit" class="btn btn-primary btn-sm"><x-icon name="plus" size="16" /> Agregar servicio</button></div>

@@ -32,7 +32,10 @@
             <h1>Negocios</h1>
             <div class="subtitulo">Administra todos los negocios registrados en la plataforma.</div>
         </div>
-        <a href="{{ route('superadmin.crear') }}" class="btn btn-primary"><x-icon name="plus" /> Crear negocio</a>
+        <div class="acciones-cab">
+            <a href="{{ route('superadmin.respaldo') }}" class="btn btn-secondary" title="Descarga un archivo con TODA la información de la plataforma"><x-icon name="download" /> Descargar respaldo</a>
+            <a href="{{ route('superadmin.crear') }}" class="btn btn-primary"><x-icon name="plus" /> Crear negocio</a>
+        </div>
     </div>
 
     @include('superadmin._credenciales')

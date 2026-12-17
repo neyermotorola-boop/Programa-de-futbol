@@ -56,3 +56,30 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Docker y respaldos (información segura)
+
+**Con Docker en tu computador o servidor**
+
+```
+copy docker.env.example docker.env      # edita las claves (APP_KEY, DB_PASSWORD, ...)
+docker compose -f docker-compose.prod.yml --env-file docker.env up -d --build
+```
+
+Toda la información vive en volúmenes de Docker (`mysql-data`, `uploads`, `respaldos`). Sobreviven a
+actualizar, reconstruir la imagen y reiniciar. Solo se borran con `docker compose down -v`: **nunca uses `-v`**.
+
+**Respaldos**
+
+- Cada día a las 3 a. m. se guarda un respaldo completo (se conservan los últimos 14) en `storage/app/respaldos`.
+- El superadmin puede descargar uno al momento con el botón **Descargar respaldo** de su panel.
+- A mano: `php artisan respaldo:crear` (en Docker: `docker compose -f docker-compose.prod.yml exec app php artisan respaldo:crear`).
+- Sacar el último respaldo del contenedor a tu PC:
+  `docker compose -f docker-compose.prod.yml cp app:/var/www/html/storage/app/respaldos ./respaldos`
+- Restaurar (reemplaza TODA la información actual): `php artisan migrate --force` y luego
+  `php artisan respaldo:restaurar ruta/del/respaldo.json.gz`.
+
+Guarda copias del respaldo **fuera** del servidor (tu PC, Google Drive): un respaldo en el mismo disco no sirve si el disco falla.
+
+**Fotos:** solo se usan los logos (se guardan dentro de la base de datos, así que entran en el respaldo).
+La foto del diseño de uñas está apagada (`DISENOS_ACTIVOS=false`).

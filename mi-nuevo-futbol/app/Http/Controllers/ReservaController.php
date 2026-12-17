@@ -352,7 +352,7 @@ class ReservaController extends Controller
 
             // La foto solo se guarda si alguno de los servicios la admite
             $disenoPath = null;
-            if ($combo['servicios']->contains('permite_diseno', true) && $request->hasFile('diseno')) {
+            if (config('canchas.disenos_activos') && $combo['servicios']->contains('permite_diseno', true) && $request->hasFile('diseno')) {
                 $archivo = $request->file('diseno');
                 $nombreArchivo = Str::uuid() . '.' . $archivo->extension();
                 $archivo->move(public_path('uploads/disenos'), $nombreArchivo);
