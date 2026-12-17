@@ -291,6 +291,8 @@ class ReservaController extends Controller
 
         return $extra + [
             'negocio' => $r->usuario?->name,
+            'telefono_negocio' => $r->usuario?->telefono_contacto,
+            'whatsapp' => $r->usuario?->urlWhatsapp("Hola, quiero cancelar mi reserva {$r->radicado} a nombre de {$r->nombre_cliente}."),
             'radicado' => $r->radicado,
             'cliente' => $r->nombre_cliente,
             'confirmada' => $r->estado === 'confirmada',

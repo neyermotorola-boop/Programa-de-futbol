@@ -177,6 +177,24 @@ class User extends Authenticatable
         return (bool) ($servicio?->confirmacion_automatica ?? $this->confirmacion_automatica);
     }
 
+    /** WhatsApp del negocio (su teléfono de contacto) como número internacional; null si no lo configuró. Colombia por defecto. */
+    public function numeroWhatsapp(): ?string
+    {
+        $n = preg_replace('/\D/', '', (string) $this->telefono_contacto);
+        if (strlen($n) === 10) {
+            $n = '57' . $n;
+        }
+
+        return strlen($n) >= 11 ? $n : null;
+    }
+
+    public function urlWhatsapp(string $mensaje = ''): ?string
+    {
+        $n = $this->numeroWhatsapp();
+
+        return $n ? "https://wa.me/{$n}" . ($mensaje !== '' ? '?text=' . rawurlencode($mensaje) : '') : null;
+    }
+
     public function atiendeEl(string $fecha): bool
     {
         return in_array(Carbon::parse($fecha)->dayOfWeekIso, $this->diasAtencion());

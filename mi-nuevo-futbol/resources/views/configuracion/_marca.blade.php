@@ -48,6 +48,7 @@
                     <div class="campo">
                         <label for="telefono_contacto">Teléfono de contacto</label>
                         <div class="control"><x-icon name="phone" /><input type="tel" id="telefono_contacto" name="telefono_contacto" value="{{ old('telefono_contacto', $negocio->telefono_contacto) }}" maxlength="30"></div>
+                        <div class="ayuda">Tus clientes te escriben a este número por WhatsApp para cancelar su reserva.</div>
                     </div>
                     <div class="campo">
                         <label for="direccion">Dirección</label>

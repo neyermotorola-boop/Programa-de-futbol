@@ -51,7 +51,8 @@
     td.libre { color: color-mix(in srgb, var(--linea) 22%, transparent); font-size: 13px; }
     .bloque-reserva { display: block; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--acento-vis) 12%, transparent); border: 1px solid color-mix(in srgb, var(--acento-vis) 25%, transparent); text-align: left; }
     .bloque-reserva.confirmada { background: color-mix(in srgb, var(--primario-vis) 12%, transparent); border-color: color-mix(in srgb, var(--primario-vis) 28%, transparent); }
-    .bloque-reserva .cliente { display: block; font-weight: 600; color: var(--linea); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+    .bloque-reserva .cliente { display: block; font-weight: 600; color: var(--linea); font-size: 14px; overflow-wrap: anywhere; line-height: 1.25; }
+    .bloque-reserva .radicado-mini { display: block; margin-top: 2px; font-size: 10.5px; color: var(--muted); letter-spacing: 0.3px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
     .bloque-reserva .estado-mini { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--acento-vis); }
     .bloque-reserva.confirmada .estado-mini { color: var(--primario-vis); }
 
@@ -130,7 +131,7 @@
                                                 <span class="bloque-reserva {{ $reserva->estado === 'confirmada' ? 'confirmada' : '' }}">
                                                     <span class="cliente">{{ $reserva->nombre_cliente }}</span>
                                                     <span class="estado-mini">{{ $reserva->estado }}</span>
-                                                    @if ($reserva->radicado)<span class="estado-mini">{{ $reserva->radicado }}</span>@endif
+                                                    @if ($reserva->radicado)<span class="radicado-mini">N.º {{ $reserva->radicado }}</span>@endif
                                                 </span>
                                             </td>
                                         @else

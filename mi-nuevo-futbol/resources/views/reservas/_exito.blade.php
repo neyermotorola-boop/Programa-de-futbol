@@ -66,6 +66,22 @@
     .exito-detalle span { margin-left: auto; color: var(--linea); font-weight: 600; text-align: right; }
     .exito-nota { font-size: 12.5px; color: var(--muted); margin: 0 0 18px; line-height: 1.5; }
     .exito-card .btn-block { margin-top: 2px; }
+    .exito-cancelar { display: flex; gap: 10px; align-items: flex-start; text-align: left; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; font-size: 13px; line-height: 1.5; color: var(--texto-suave);
+        background: color-mix(in srgb, var(--acento-vis) 10%, transparent); border: 1px solid color-mix(in srgb, var(--acento-vis) 28%, transparent); }
+    .exito-cancelar .icon { flex: none; margin-top: 2px; color: var(--acento-vis); }
+    .exito-cancelar b { color: var(--linea); }
+    .exito-cancelar > div > b:first-child { display: block; margin-bottom: 2px; }
+    .exito-wa { display: inline-flex; align-items: center; margin-top: 8px; padding: 7px 14px; border-radius: 999px; background: #25D366; color: #06210f; font-weight: 700; font-size: 13px; text-decoration: none; }
+    .exito-wa:hover { filter: brightness(1.06); }
+    .exito-card { overflow-wrap: anywhere; }
+    @media (max-width: 480px) {
+        .exito-overlay { padding: 12px; align-items: start; }
+        .exito-card { padding: 24px 18px 20px; border-radius: 24px; }
+        .exito-sello { width: 72px; height: 72px; margin-bottom: 12px; }
+        .exito-radicado { margin: 16px 0 14px; padding: 12px 14px; }
+        .exito-detalle { font-size: 13.5px; }
+        .exito-detalle div { align-items: flex-start; }
+    }
 
     @media (prefers-reduced-motion: reduce) {
         .exito-overlay, .exito-card, .exito-overlay.visible .escalon, .exito-sello .disco, .exito-sello .tilde { transition: none !important; animation: none !important; opacity: 1; transform: none; stroke-dashoffset: 0; }
@@ -106,8 +122,18 @@
             <div><x-icon name="clock" size="17" /> Horario <span>{{ $ok['hora'] }}</span></div>
         </div>
 
+        <div class="exito-cancelar escalon" style="--n:5">
+            <x-icon name="info" size="18" />
+            <div>
+                <b>¿Necesitas cancelar o cambiar tu {{ ($ok['etiqueta'] ?? '') === 'Cancha' ? 'cancha' : 'cita' }}?</b>
+                Comunícate por WhatsApp
+                @if ($ok['telefono_negocio'] ?? null) al <b>{{ $ok['telefono_negocio'] }}</b>@endif.
+                @if ($ok['whatsapp'] ?? null)<a class="exito-wa" href="{{ $ok['whatsapp'] }}" target="_blank" rel="noopener">Escribir por WhatsApp</a>@endif
+            </div>
+        </div>
+
         <p class="exito-nota escalon" style="--n:5">
-            <b>Guarda esta reserva:</b> toma un pantallazo o descarga tu comprobante. Lo necesitarás si quieres consultar o cambiar tu cita.
+            <b>Guarda esta reserva:</b> toma un pantallazo o descarga tu comprobante. Menciona tu número de reserva cuando escribas.
             @if ($ok['correo'])<br>Te enviamos la confirmación a <b>{{ $ok['correo'] }}</b>.@elseif (! $ok['confirmada'])<br>El negocio confirmará tu cita muy pronto.@endif
         </p>
 
@@ -154,7 +180,7 @@
         const estilo = getComputedStyle(document.documentElement);
         const v = (n, d) => (estilo.getPropertyValue(n) || '').trim() || d;
         const verde = v('--primario-vis', '#1f8f4a'), fondo = v('--superficie', '#14231a'), texto = v('--linea', '#ffffff');
-        const W = 1080, H = 1500, c = document.createElement('canvas');
+        const W = 1080, H = 1700, c = document.createElement('canvas');
         c.width = W; c.height = H;
         const x = c.getContext('2d');
         const fuente = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -192,6 +218,13 @@
             x.strokeStyle = 'rgba(255,255,255,.1)'; x.lineWidth = 2; x.beginPath(); x.moveTo(130, y + 30); x.lineTo(W - 130, y + 30); x.stroke();
             y += 88;
         });
+
+        // Aviso de cancelación por WhatsApp
+        const esCancha = (ok.etiqueta || '') === 'Cancha';
+        const aviso = [`Para cancelar o cambiar tu ${esCancha ? 'cancha' : 'cita'}, comunícate`, ok.telefono_negocio ? `por WhatsApp al ${ok.telefono_negocio}` : 'por WhatsApp con el negocio'];
+        x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.roundRect(120, y + 10, W - 240, 140, 24); x.fill();
+        x.textAlign = 'center'; x.fillStyle = texto;
+        aviso.forEach((t, i) => { ajustar(t, W - 300, 30, i ? 700 : 500); x.fillText(t, W / 2, y + 68 + i * 46); });
 
         x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,.6)'; x.font = `500 26px ${fuente}`;
         x.fillText('Presenta este comprobante al llegar.', W / 2, H - 150);

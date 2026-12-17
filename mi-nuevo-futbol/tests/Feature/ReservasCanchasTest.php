@@ -214,4 +214,23 @@ class ReservasCanchasTest extends TestCase
 
         $this->actingAs($this->negocio)->get('/admin/reservas?q=OTR-2026')->assertOk()->assertDontSee('Secreto')->assertSee('No encontramos');
     }
+
+    public function test_el_popup_indica_cancelar_por_whatsapp(): void
+    {
+        $this->negocio->update(['telefono_contacto' => '300 123 4567']);
+
+        $this->followingRedirects()->post('/reservas/canchas-prueba', [
+            'nombre_cliente' => 'Cliente', 'telefono' => '3001234567', 'cancha_id' => $this->cancha->id,
+            'fecha' => self::FECHA, 'hora_inicio' => '12:00', 'duracion_horas' => 1,
+        ])->assertSee('cancelar o cambiar tu cancha', false)->assertSee('https://wa.me/573001234567', false)->assertSee('300 123 4567');
+    }
+
+    public function test_numero_de_whatsapp_del_negocio(): void
+    {
+        $this->assertNull($this->negocio->numeroWhatsapp());
+        $this->negocio->telefono_contacto = '(300) 123-4567';
+        $this->assertSame('573001234567', $this->negocio->numeroWhatsapp());
+        $this->negocio->telefono_contacto = '+57 300 123 4567';
+        $this->assertSame('573001234567', $this->negocio->numeroWhatsapp());
+    }
 }

@@ -30,6 +30,9 @@
     <tr>
         <td style="padding:16px 28px 26px;">
             <p data-prev="pie" style="font-size:14px;line-height:1.5;color:#5b6761;margin:0 0 12px;">{{ $pie }}</p>
+            @if ($negocio->urlWhatsapp())
+                <p style="font-size:14px;line-height:1.5;color:#5b6761;margin:0 0 12px;">Para cancelar tu reserva, escríbenos por WhatsApp al <a href="{{ $negocio->urlWhatsapp() }}" style="color:#1f7a44;font-weight:600;">{{ $negocio->telefono_contacto }}</a>.</p>
+            @endif
             @if ($negocio->direccion || $negocio->telefono_contacto)
                 <div style="font-size:13px;color:#5b6761;border-top:1px solid #e3e8e5;padding-top:12px;">
                     @if ($negocio->direccion){{ $negocio->direccion }}@endif

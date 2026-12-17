@@ -33,7 +33,7 @@
     .cita.cancelada { opacity: 0.62; }
     .cita.cancelada .cita-estado { color: var(--error); }
     .cita-dur a { color: inherit; text-decoration: underline; }
-    .cita-meta .radicado { font-weight: 700; letter-spacing: 0.3px; font-variant-numeric: tabular-nums; color: var(--linea); }
+    .cita-radicado { margin-top: 4px; font-size: 11px; letter-spacing: 0.4px; color: var(--muted); font-variant-numeric: tabular-nums; }
     .selector-fecha { display: flex; align-items: center; gap: 8px; }
     .selector-fecha form { margin: 0; }
     .selector-fecha input[type=date] { width: auto; min-width: 170px; }
@@ -62,8 +62,8 @@
     .cita-estado { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--acento-vis); margin-bottom: 6px; }
     .cita-estado::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 18%, transparent); }
     .cita.confirmada .cita-estado { color: var(--primario-vis); }
-    .cita-nombre { font-family: var(--fuente-titulo); font-size: 18px; font-weight: 700; letter-spacing: -0.3px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .cita-servicio { color: var(--texto-suave); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cita-nombre { font-family: var(--fuente-titulo); font-size: 18px; font-weight: 700; letter-spacing: -0.3px; line-height: 1.25; overflow-wrap: anywhere; }
+    .cita-servicio { color: var(--texto-suave); font-size: 14px; overflow-wrap: anywhere; }
     .cita-dur { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 
     .cita-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
@@ -76,7 +76,7 @@
     .cita-meta .avatar-mini { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: 0.3px; background: var(--turf-claro); color: var(--texto-primario); }
     .cita-meta .ico-mini { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--primario-vis) 14%, transparent); color: var(--primario-vis); }
     .cita-meta .dato-diseno img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex: none; }
-    .cita-meta .dato span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cita-meta .dato span:last-child { overflow-wrap: anywhere; }
 
     .cita-acciones { display: flex; gap: 10px; align-items: center; }
     .cita-acciones form { margin: 0; display: flex; }
@@ -87,12 +87,21 @@
     .cita-ok { flex: 1; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--primario-vis); }
 
     @media (max-width: 720px) {
+        .buscador { flex-wrap: wrap; padding: 10px 12px; }
+        .buscador input { flex: 1 1 140px; }
+        .buscador .btn { flex: 1 1 auto; }
         .selector-fecha { width: 100%; }
         .selector-fecha form { flex: 1; }
         .selector-fecha input[type=date] { width: 100%; min-width: 0; }
         .cita { padding: 16px; gap: 14px; border-radius: 20px; }
         .cita-hora { width: 78px; }
         .cita-hora .hh { font-size: 24px; }
+    }
+    @media (max-width: 400px) {
+        .cita-fila { gap: 12px; }
+        .cita-hora { width: 68px; padding: 12px 4px; }
+        .cita-acciones { flex-wrap: wrap; }
+        .cita-acciones form, .cita-acciones .btn { width: 100%; }
     }
 </style>
 @endpush
@@ -214,13 +223,11 @@
                             <div class="cita-nombre" title="{{ $reserva->nombre_cliente }}">{{ $reserva->nombre_cliente }}</div>
                             <div class="cita-servicio">{{ $esSalon ? $reserva->nombreServicios() : $reserva->cancha->nombre }}</div>
                             <div class="cita-dur">@if ($busqueda !== '')<a href="{{ route('reservas.admin', ['fecha' => $reserva->fecha->format('Y-m-d')]) }}">{{ $reserva->fecha->locale('es')->translatedFormat('D j M Y') }}</a> · @endif{{ $duracion($reserva->hora_inicio, $reserva->hora_fin) }}</div>
+                            @if ($reserva->radicado)<div class="cita-radicado" title="Número de reserva">N.º {{ $reserva->radicado }}</div>@endif
                         </div>
                     </div>
 
                     <div class="cita-meta">
-                        @if ($reserva->radicado)
-                            <span class="dato radicado" title="Número de reserva"><span class="ico-mini"><x-icon name="hash" size="13" /></span><span>{{ $reserva->radicado }}</span></span>
-                        @endif
                         @if ($esSalon)
                             <span class="dato"><span class="avatar-mini">{{ $iniciales($reserva->cancha->nombre) }}</span><span>{{ $reserva->cancha->nombre }}</span></span>
                         @endif
