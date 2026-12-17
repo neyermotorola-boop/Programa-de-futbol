@@ -430,19 +430,38 @@ class ReservaController extends Controller
         }
 
         $fecha = $request->query('fecha', User::ahora()->format('Y-m-d'));
+        // Buscador: por número de radicado (o parte de él), nombre o teléfono, en todas las fechas
+        $busqueda = trim((string) $request->query('q', ''));
+        if (mb_strlen($busqueda) > 60) {
+            $busqueda = mb_substr($busqueda, 0, 60);
+        }
 
-        $reservas = Reserva::with(['cancha', 'servicio', 'servicios'])
-            ->where('user_id', $negocio->id)
-            ->enFecha($fecha)
-            ->where('estado', '!=', 'cancelada')
-            ->orderBy('cancha_id')
-            ->orderBy('hora_inicio')
-            ->get();
+        if ($busqueda !== '') {
+            $like = '%' . $busqueda . '%';
+            $reservas = Reserva::with(['cancha', 'servicio', 'servicios'])
+                ->where('user_id', $negocio->id)
+                ->where(fn ($q) => $q->where('radicado', 'like', $like)
+                    ->orWhere('nombre_cliente', 'like', $like)
+                    ->orWhere('telefono', 'like', $like))
+                ->orderByDesc('fecha')
+                ->orderBy('hora_inicio')
+                ->limit(50)
+                ->get();
+        } else {
+            $reservas = Reserva::with(['cancha', 'servicio', 'servicios'])
+                ->where('user_id', $negocio->id)
+                ->enFecha($fecha)
+                ->where('estado', '!=', 'cancelada')
+                ->orderBy('cancha_id')
+                ->orderBy('hora_inicio')
+                ->get();
+        }
 
         return view('reservas.admin', [
             'reservas' => $reservas,
             'fecha' => $fecha,
             'negocio' => $negocio,
+            'busqueda' => $busqueda,
             'canchasActivas' => Cancha::where('user_id', $negocio->id)->where('activa', true)->orderBy('nombre')->get(['id', 'nombre']),
         ]);
     }

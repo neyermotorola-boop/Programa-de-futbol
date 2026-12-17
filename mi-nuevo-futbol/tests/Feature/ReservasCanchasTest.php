@@ -190,4 +190,28 @@ class ReservasCanchasTest extends TestCase
             'fecha' => self::FECHA, 'hora_inicio' => '12:00', 'duracion_horas' => 1,
         ])->assertSee('Guardar comprobante')->assertSee('Canchas Prueba');
     }
+
+    public function test_el_panel_muestra_y_busca_por_numero_de_reserva(): void
+    {
+        $this->reservar('10:00', 1, null, '2026-11-20');
+        $radicado = Reserva::first()->radicado;
+
+        // El número aparece en la tarjeta del día
+        $this->actingAs($this->negocio)->get('/admin/reservas?fecha=2026-11-20')->assertOk()->assertSee($radicado);
+
+        // Y se encuentra desde cualquier fecha, también con solo una parte del número
+        $this->actingAs($this->negocio)->get('/admin/reservas?q=' . $radicado)->assertOk()->assertSee($radicado)->assertSee('1 resultado');
+        $this->actingAs($this->negocio)->get('/admin/reservas?q=Cliente')->assertOk()->assertSee($radicado);
+        $this->actingAs($this->negocio)->get('/admin/reservas?q=NOEXISTE-99')->assertOk()->assertSee('No encontramos');
+    }
+
+    public function test_la_busqueda_no_muestra_reservas_de_otro_negocio(): void
+    {
+        $otro = User::create(['name' => 'Otro', 'email' => 'o@prueba.com', 'password' => 'secreto123', 'slug' => 'otro', 'tipo_negocio' => 'canchas', 'activo' => true]);
+        $ajena = Cancha::create(['user_id' => $otro->id, 'nombre' => 'Ajena', 'activa' => true]);
+        Reserva::create(['user_id' => $otro->id, 'cancha_id' => $ajena->id, 'nombre_cliente' => 'Secreto', 'telefono' => '3000000000',
+            'fecha' => '2026-11-20', 'hora_inicio' => '10:00:00', 'hora_fin' => '11:00:00', 'duracion_horas' => 1, 'estado' => 'confirmada', 'radicado' => 'OTR-2026-00001']);
+
+        $this->actingAs($this->negocio)->get('/admin/reservas?q=OTR-2026')->assertOk()->assertDontSee('Secreto')->assertSee('No encontramos');
+    }
 }

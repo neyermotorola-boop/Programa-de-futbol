@@ -26,6 +26,14 @@
     .nueva-reserva summary::-webkit-details-marker { display: none; }
     .nueva-reserva summary .ico-caja { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--primario-vis) 14%, transparent); color: var(--primario-vis); }
     .nueva-reserva summary small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .buscador { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; padding: 8px 8px 8px 16px; border-radius: 16px; background: var(--superficie); border: 1px solid var(--borde); color: var(--muted); }
+    .buscador input { flex: 1; min-width: 0; border: 0; background: transparent; box-shadow: none; padding: 8px 0; }
+    .buscador input:focus { outline: none; box-shadow: none; }
+    .resultado-busqueda { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+    .cita.cancelada { opacity: 0.62; }
+    .cita.cancelada .cita-estado { color: var(--error); }
+    .cita-dur a { color: inherit; text-decoration: underline; }
+    .cita-meta .radicado { font-weight: 700; letter-spacing: 0.3px; font-variant-numeric: tabular-nums; color: var(--linea); }
     .selector-fecha { display: flex; align-items: center; gap: 8px; }
     .selector-fecha form { margin: 0; }
     .selector-fecha input[type=date] { width: auto; min-width: 170px; }
@@ -105,6 +113,13 @@
         </div>
     </div>
 
+    <form method="GET" action="{{ route('reservas.admin') }}" class="buscador" role="search">
+        <x-icon name="search" size="18" />
+        <input type="search" name="q" value="{{ $busqueda }}" placeholder="Buscar por número de reserva, nombre o teléfono" aria-label="Buscar reserva" maxlength="60">
+        <button class="btn btn-secondary" type="submit">Buscar</button>
+        @if ($busqueda !== '')<a class="btn btn-suave" href="{{ route('reservas.admin', ['fecha' => $fecha]) }}">Limpiar</a>@endif
+    </form>
+
     @if (session('exito'))
         <div class="alerta alerta-exito" role="status"><x-icon name="check-circle" /> <div>{{ session('exito') }}</div></div>
     @endif
@@ -112,7 +127,7 @@
         <div class="alerta alerta-error" role="alert"><x-icon name="alert-circle" /> <div>{{ $errors->first('reserva') }}</div></div>
     @endif
 
-    @unless ($esSalon)
+    @unless ($esSalon || $busqueda !== '')
         @php $abrir = session('abrir_nueva') || $errors->any(); @endphp
         <details class="tarjeta nueva-reserva" style="margin-bottom:20px" @if ($abrir) open @endif>
             <summary><span class="ico-caja"><x-icon name="plus" size="18" /></span>
@@ -153,6 +168,7 @@
         </details>
     @endunless
 
+    @if ($busqueda === '')
     <div class="stats">
         <div class="stat">
             <span class="ico-caja verde"><x-icon name="calendar-days" size="20" /></span>
@@ -167,22 +183,26 @@
             <div><div class="valor">{{ $confirmadas }}</div><div class="etiqueta">Confirmadas</div></div>
         </div>
     </div>
+    @else
+        <p class="resultado-busqueda">{{ $reservas->count() }} {{ $reservas->count() === 1 ? 'resultado' : 'resultados' }} para «{{ $busqueda }}»</p>
+    @endif
 
     @if ($reservas->isEmpty())
         <div class="vacio">
             <div class="ico-caja"><x-icon name="inbox" size="26" /></div>
-            <strong>Sin reservas para esta fecha</strong>
-            Cuando un cliente reserve, aparecerá aquí.
+            <strong>{{ $busqueda !== '' ? 'No encontramos reservas con ese dato' : 'Sin reservas para esta fecha' }}</strong>
+            {{ $busqueda !== '' ? 'Revisa el número de reserva, el nombre o el teléfono.' : 'Cuando un cliente reserve, aparecerá aquí.' }}
         </div>
     @else
         <div class="citas">
             @foreach ($reservas as $reserva)
                 @php
                     $confirmada = $reserva->estado === 'confirmada';
+                    $cancelada = $reserva->estado === 'cancelada';
                     $inicio = \Carbon\Carbon::parse($reserva->hora_inicio);
                     $fin = \Carbon\Carbon::parse($reserva->hora_fin);
                 @endphp
-                <article class="cita {{ $confirmada ? 'confirmada' : '' }}">
+                <article class="cita {{ $confirmada ? 'confirmada' : '' }} {{ $cancelada ? 'cancelada' : '' }}">
                     <div class="cita-fila">
                         <div class="cita-hora">
                             <span class="hh">{{ $inicio->format('g:i') }}</span>
@@ -190,14 +210,17 @@
                             <span class="hasta">hasta<br>{{ $fin->format('g:i A') }}</span>
                         </div>
                         <div class="cita-cuerpo">
-                            <span class="cita-estado">{{ $confirmada ? 'Confirmada' : 'Pendiente' }}</span>
+                            <span class="cita-estado">{{ $cancelada ? 'Cancelada' : ($confirmada ? 'Confirmada' : 'Pendiente') }}</span>
                             <div class="cita-nombre" title="{{ $reserva->nombre_cliente }}">{{ $reserva->nombre_cliente }}</div>
                             <div class="cita-servicio">{{ $esSalon ? $reserva->nombreServicios() : $reserva->cancha->nombre }}</div>
-                            <div class="cita-dur">{{ $duracion($reserva->hora_inicio, $reserva->hora_fin) }}</div>
+                            <div class="cita-dur">@if ($busqueda !== '')<a href="{{ route('reservas.admin', ['fecha' => $reserva->fecha->format('Y-m-d')]) }}">{{ $reserva->fecha->locale('es')->translatedFormat('D j M Y') }}</a> · @endif{{ $duracion($reserva->hora_inicio, $reserva->hora_fin) }}</div>
                         </div>
                     </div>
 
                     <div class="cita-meta">
+                        @if ($reserva->radicado)
+                            <span class="dato radicado" title="Número de reserva"><span class="ico-mini"><x-icon name="hash" size="13" /></span><span>{{ $reserva->radicado }}</span></span>
+                        @endif
                         @if ($esSalon)
                             <span class="dato"><span class="avatar-mini">{{ $iniciales($reserva->cancha->nombre) }}</span><span>{{ $reserva->cancha->nombre }}</span></span>
                         @endif
@@ -211,7 +234,9 @@
                     </div>
 
                     <div class="cita-acciones">
-                        @if ($confirmada)
+                        @if ($cancelada)
+                            <span class="cita-ok" style="color:var(--error)"><x-icon name="x" size="18" /> Reserva cancelada</span>
+                        @elseif ($confirmada)
                             <span class="cita-ok"><x-icon name="check-circle" size="18" /> Cita confirmada</span>
                         @else
                             <form method="POST" action="{{ route('reservas.confirmar', $reserva) }}" class="principal">
@@ -219,10 +244,12 @@
                                 <button type="submit" class="btn btn-success"><x-icon name="check" size="16" /> Confirmar cita</button>
                             </form>
                         @endif
+                        @unless ($cancelada)
                         <form method="POST" action="{{ route('reservas.cancelar', $reserva) }}" onsubmit="return confirm('¿Seguro que quieres cancelar esta reserva? El horario quedará libre de nuevo.');">
                             @csrf
                             <button type="submit" class="btn btn-suave"><x-icon name="x" size="16" /> Cancelar</button>
                         </form>
+                        @endunless
                     </div>
                 </article>
             @endforeach

@@ -130,6 +130,7 @@
                                                 <span class="bloque-reserva {{ $reserva->estado === 'confirmada' ? 'confirmada' : '' }}">
                                                     <span class="cliente">{{ $reserva->nombre_cliente }}</span>
                                                     <span class="estado-mini">{{ $reserva->estado }}</span>
+                                                    @if ($reserva->radicado)<span class="estado-mini">{{ $reserva->radicado }}</span>@endif
                                                 </span>
                                             </td>
                                         @else
