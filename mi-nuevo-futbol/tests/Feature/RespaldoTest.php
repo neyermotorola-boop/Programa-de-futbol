@@ -117,4 +117,19 @@ class RespaldoTest extends TestCase
         config(['canchas.cron_secret' => 'k', 'canchas.respaldo_email' => 'a@b.com', 'mail.default' => 'log']);
         $this->getJson('/cron/respaldo', ['Authorization' => 'Bearer k'])->assertStatus(503);
     }
+
+    public function test_el_respaldo_se_puede_descargar_en_modo_archivo_sin_correo(): void
+    {
+        $this->datos();
+        config(['canchas.cron_secret' => 'k', 'mail.default' => 'log']);
+
+        $r = $this->get('/cron/respaldo?modo=archivo', ['Authorization' => 'Bearer k'])->assertOk();
+        $this->assertSame('application/gzip', $r->headers->get('Content-Type'));
+        $this->assertStringContainsString('respaldo-', $r->headers->get('Content-Disposition'));
+        // Es un gzip válido con el respaldo adentro
+        $this->assertStringContainsString('CU-2026-00001', gzdecode($r->getContent()));
+        $this->assertSame([], Respaldo::listar());
+
+        $this->get('/cron/respaldo?modo=archivo')->assertStatus(403);
+    }
 }

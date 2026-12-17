@@ -1,6 +1,8 @@
-# Cada noche (3:00 a. m. hora de Colombia) pide a la página que genere el respaldo y lo envíe por correo.
-# Requiere el secreto CRON_SECRET en GitHub (Settings → Secrets and variables → Actions), igual al CRON_SECRET de Vercel.
-name: Respaldo diario por correo
+# Cada noche (3:00 a. m. hora de Colombia) descarga el respaldo de la página, lo CIFRA y lo guarda en GitHub (90 días).
+# Secretos necesarios en GitHub (Settings → Secrets and variables → Actions):
+#   CRON_SECRET     = igual al CRON_SECRET de Vercel
+#   CLAVE_RESPALDO  = una contraseña que solo tú sabes (sin ella no se puede abrir el respaldo: guárdala bien)
+name: Respaldo diario (cifrado en GitHub)
 
 on:
   schedule:
@@ -11,11 +13,30 @@ jobs:
   respaldo:
     runs-on: ubuntu-latest
     steps:
-      - name: Pedir el respaldo a la página
+      - name: Descargar el respaldo de la página
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           SITIO: ${{ vars.SITIO_URL || 'https://programa-de-futbol-36rb.vercel.app' }}
         run: |
           if [ -z "$CRON_SECRET" ]; then echo "Falta el secreto CRON_SECRET en GitHub"; exit 1; fi
           curl --fail-with-body --silent --show-error --max-time 120 \
-            -H "Authorization: Bearer $CRON_SECRET" "$SITIO/cron/respaldo"
+            -H "Authorization: Bearer $CRON_SECRET" "$SITIO/cron/respaldo?modo=archivo" -o respaldo.json.gz
+          gzip -t respaldo.json.gz   # comprueba que el archivo está completo
+          ls -l respaldo.json.gz
+
+      - name: Cifrar con la contraseña
+        env:
+          CLAVE_RESPALDO: ${{ secrets.CLAVE_RESPALDO }}
+        run: |
+          if [ -z "$CLAVE_RESPALDO" ]; then echo "Falta el secreto CLAVE_RESPALDO en GitHub"; exit 1; fi
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in respaldo.json.gz \
+            -out "respaldo-$(date -u +%Y%m%d).json.gz.enc" -pass env:CLAVE_RESPALDO
+          rm respaldo.json.gz
+
+      - name: Guardar en GitHub (90 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-cifrado
+          path: respaldo-*.json.gz.enc
+          retention-days: 90
+          if-no-files-found: error

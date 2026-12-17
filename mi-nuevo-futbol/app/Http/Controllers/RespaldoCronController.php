@@ -24,6 +24,27 @@ class RespaldoCronController extends Controller
         // La clave solo se acepta en la cabecera (en la dirección quedaría escrita en los registros)
         abort_unless(hash_equals($secreto, (string) $request->bearerToken()), 403);
 
+        // ?modo=archivo: en vez de enviarlo por correo, devuelve el archivo (lo guarda quien llama, p. ej. GitHub)
+        if ($request->query('modo') === 'archivo') {
+            $ruta = null;
+            try {
+                $ruta = Respaldo::crear();
+
+                return response(file_get_contents($ruta), 200, [
+                    'Content-Type' => 'application/gzip',
+                    'Content-Disposition' => 'attachment; filename="' . basename($ruta) . '"',
+                ]);
+            } catch (Throwable $e) {
+                report($e);
+
+                return response()->json(['ok' => false, 'error' => 'Falló generando el respaldo.', 'detalle' => class_basename($e) . ': ' . mb_substr($e->getMessage(), 0, 300)], 500);
+            } finally {
+                if ($ruta && is_file($ruta)) {
+                    @unlink($ruta);
+                }
+            }
+        }
+
         if (! $destino) {
             return response()->json(['ok' => false, 'error' => 'Falta RESPALDO_EMAIL (o SUPERADMIN_EMAIL).'], 503);
         }
