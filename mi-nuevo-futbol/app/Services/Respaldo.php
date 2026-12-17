@@ -37,6 +37,11 @@ class Respaldo
     {
         $db = DB::connection($conexion);
 
+        // MySQL: leer fila por fila en vez de cargar toda la tabla (los logos pesan) en memoria
+        $pdo = $db->getDriverName() === 'mysql' ? $db->getPdo() : null;
+        $bufferOriginal = $pdo?->getAttribute(\PDO::MYSQL_ATTR_USE_BUFFERED_QUERY);
+        $pdo?->setAttribute(\PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, false);
+
         $ruta = self::carpeta() . '/respaldo-' . now()->format('Ymd-His') . '.json.gz';
         $gz = gzopen($ruta . '.tmp', 'wb6');
         if (! $gz) {
@@ -54,6 +59,7 @@ class Respaldo
             }
         } finally {
             gzclose($gz);
+            $pdo?->setAttribute(\PDO::MYSQL_ATTR_USE_BUFFERED_QUERY, $bufferOriginal ?? true);
         }
 
         rename($ruta . '.tmp', $ruta);

@@ -32,15 +32,30 @@ class RespaldoCronController extends Controller
         }
 
         $ruta = null;
+        $paso = 'generando el respaldo';
+        // Si PHP muere de golpe (memoria, tiempo), al menos queda escrito en el registro de Vercel
+        register_shutdown_function(function () use (&$paso) {
+            $e = error_get_last();
+            if ($e && in_array($e['type'], [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR, E_PARSE], true)) {
+                error_log("RESPALDO fatal ({$paso}): {$e['message']}");
+            }
+        });
+
         try {
             $ruta = Respaldo::crear();
+            $paso = 'enviando el correo';
             Mail::to($destino)->send(new RespaldoDiario($ruta));
 
-            return response()->json(['ok' => true, 'kb' => round(filesize($ruta) / 1024, 1)]);
+            return response()->json(['ok' => true, 'kb' => round(filesize($ruta) / 1024, 1), 'destino' => $destino]);
         } catch (Throwable $e) {
             report($e);
 
-            return response()->json(['ok' => false, 'error' => 'No se pudo generar o enviar el respaldo.'], 500);
+            // Quien llega aquí ya mostró la clave secreta, así que se le explica el motivo real
+            return response()->json([
+                'ok' => false,
+                'error' => "Falló {$paso}.",
+                'detalle' => class_basename($e) . ': ' . mb_substr($e->getMessage(), 0, 300),
+            ], 500);
         } finally {
             // En el servidor no se deja copia: la copia segura es la del correo
             if ($ruta && is_file($ruta)) {
