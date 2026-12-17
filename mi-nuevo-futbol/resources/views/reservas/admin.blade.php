@@ -104,6 +104,9 @@
     @if (session('exito'))
         <div class="alerta alerta-exito" role="status"><x-icon name="check-circle" /> <div>{{ session('exito') }}</div></div>
     @endif
+    @if ($errors->has('reserva'))
+        <div class="alerta alerta-error" role="alert"><x-icon name="alert-circle" /> <div>{{ $errors->first('reserva') }}</div></div>
+    @endif
 
     <div class="stats">
         <div class="stat">

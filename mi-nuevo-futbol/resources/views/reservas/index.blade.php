@@ -534,7 +534,24 @@
         return horas;
     }
 
+    // Canchas: una hora solo se puede elegir si TODAS las horas de la duración elegida están libres y caben antes del cierre
+    let datosCancha = null;
+    function repintarCancha() {
+        if (!datosCancha) return;
+        const dur = +selectDuracion?.value || 1;
+        const min = hora => { const [h, m] = hora.split(':').map(Number); return h * 60 + m; };
+        const cierre = min(horaCierre);
+        const horas = horasDelDia().map(hora => {
+            const ini = min(hora), fin = ini + dur * 60;
+            const libre = fin <= cierre && !datosCancha.ocupadas.some(o => ini < min(o.fin) && fin > min(o.inicio));
+            return { hora, disponible: libre && (!datosCancha.minimo || hora >= datosCancha.minimo) };
+        });
+        if (!horas.some(h => h.hora === inputHora.value && h.disponible)) inputHora.value = '';
+        pintarRejilla(horas);
+    }
+
     function cargarDisponibilidad() {
+        datosCancha = null;
         actualizarResumen();
         if (!tieneRecurso() || !inputFecha.value) {
             if (esSalon) { inputHora.value = ''; mostrarEstado('Elige uno o más servicios para ver la disponibilidad.'); actualizarResumen(); }
@@ -553,7 +570,7 @@
             url = `${urlCanchas}?${params}`;
         }
 
-        fetch(url, { headers: { 'Accept': 'application/json' } })
+        fetch(url, { cache: 'no-store', headers: { 'Accept': 'application/json' } })
             .then(r => r.json())
             .then(data => {
                 if (data.cerrado) {
@@ -562,12 +579,13 @@
                     actualizarResumen();
                     return;
                 }
-                const horas = esSalon
-                    ? data.horas
-                    // Las horas que ya pasaron (o sin la anticipación del negocio) no se pueden elegir
-                    : horasDelDia().map(hora => ({ hora, disponible: !data.ocupadas.some(o => hora >= o.inicio && hora < o.fin) && (!data.minimo || hora >= data.minimo) }));
-                if (!horas.some(h => h.hora === inputHora.value && h.disponible)) inputHora.value = '';
-                pintarRejilla(horas);
+                if (esSalon) {
+                    if (!data.horas.some(h => h.hora === inputHora.value && h.disponible)) inputHora.value = '';
+                    pintarRejilla(data.horas);
+                } else {
+                    datosCancha = data;
+                    repintarCancha();
+                }
                 actualizarResumen();
             })
             .catch(() => mostrarEstado('No se pudo cargar la disponibilidad. Intenta de nuevo.'));
@@ -646,7 +664,7 @@
         });
     });
     inputFecha.addEventListener('change', cargarDisponibilidad);
-    selectDuracion?.addEventListener('change', actualizarResumen);
+    selectDuracion?.addEventListener('change', () => { repintarCancha(); actualizarResumen(); });
 
     // Enlaces del QR por agenda: ?profesional=ID (salón) o ?cancha=ID (canchas) dejan esa opción ya elegida
     const preseleccion = new URLSearchParams(location.search).get(esSalon ? 'profesional' : 'cancha');

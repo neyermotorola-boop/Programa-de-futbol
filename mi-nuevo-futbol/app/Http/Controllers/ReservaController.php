@@ -58,6 +58,7 @@ class ReservaController extends Controller
 
         $cancha = Cancha::where('id', $data['cancha_id'])
             ->where('user_id', $negocio->id)
+            ->where('activa', true)
             ->firstOrFail();
 
         if (! $negocio->atiendeEl($data['fecha'])) {
@@ -153,10 +154,16 @@ class ReservaController extends Controller
 
         $cancha = Cancha::where('id', $data['cancha_id'])
             ->where('user_id', $negocio->id)
+            ->where('activa', true)
             ->first();
 
         if (! $cancha) {
-            return back()->withErrors(['cancha_id' => 'Esa cancha no existe.'])->withInput();
+            return back()->withErrors(['cancha_id' => 'Esa cancha no existe o no está disponible.'])->withInput();
+        }
+
+        // La rejilla de canchas es por horas en punto: así nunca quedan huecos de media hora imposibles de reservar
+        if (! str_ends_with($data['hora_inicio'], ':00')) {
+            return back()->withErrors(['hora_inicio' => 'Las reservas empiezan en horas en punto.'])->withInput();
         }
 
         if ($data['fecha'] < User::ahora()->toDateString()) {
@@ -172,16 +179,24 @@ class ReservaController extends Controller
             return back()->withErrors(['hora_inicio' => 'Esa hora ya pasó. Por favor elige una hora más adelante.'])->withInput();
         }
 
-        $inicio = Carbon::createFromFormat('H:i', $data['hora_inicio']);
-        $fin = $inicio->copy()->addHours((int) $data['duracion_horas']);
+        // El fin se calcula en minutos del día (no con horas de reloj): 22:00 + 3 h no puede "dar la vuelta" a 01:00 y colarse
+        $inicioMin = AgendaSalon::minutos($data['hora_inicio']);
+        $finMin = $inicioMin + (int) $data['duracion_horas'] * 60;
 
-        if ($inicio->format('H:i') < $horaApertura || $fin->format('H:i') > $horaCierre) {
+        if ($inicioMin < AgendaSalon::minutos($horaApertura) || $finMin > AgendaSalon::minutos($horaCierre)) {
             return back()->withErrors([
-                'hora_inicio' => "El horario de atención es de {$horaApertura} a {$horaCierre}.",
+                'hora_inicio' => "El horario de atención es de {$horaApertura} a {$horaCierre}, y la reserva completa debe caber en él.",
             ])->withInput();
         }
 
-        return DB::transaction(function () use ($data, $inicio, $fin, $cancha, $negocio, $slug) {
+        $inicio = Carbon::createFromTime(intdiv($inicioMin, 60), $inicioMin % 60);
+        $fin = Carbon::createFromTime(intdiv($finMin, 60) % 24, $finMin % 60);
+
+        return DB::transaction(function () use ($data, $inicio, $fin, $cancha, $negocio, $slug, $inicioMin, $finMin) {
+            // Se bloquea la fila de la cancha: dos clientes que piden la misma hora a la vez se atienden de uno en uno.
+            // (lockForUpdate sobre las reservas no basta: si todavía no existe ninguna, no hay filas que bloquear.)
+            Cancha::whereKey($cancha->id)->lockForUpdate()->first();
+
             $cruce = Reserva::enFecha($data['fecha'])
                 ->where('cancha_id', $cancha->id)
                 ->where('estado', '!=', 'cancelada')
@@ -390,6 +405,16 @@ class ReservaController extends Controller
     public function confirmar(Reserva $reserva)
     {
         abort_unless($reserva->user_id === Auth::id(), 403);
+
+        // Una reserva cancelada libera su horario y otro cliente pudo tomarlo: no se puede "resucitar"
+        if ($reserva->estado === 'cancelada') {
+            return redirect()
+                ->route('reservas.admin', ['fecha' => $reserva->fecha->format('Y-m-d')])
+                ->withErrors(['reserva' => 'Esa reserva ya estaba cancelada; su horario pudo ser tomado por otro cliente.']);
+        }
+        if ($reserva->estado === 'confirmada') {
+            return redirect()->route('reservas.admin', ['fecha' => $reserva->fecha->format('Y-m-d')]);
+        }
 
         $reserva->update(['estado' => 'confirmada']);
         $reserva->notificarConfirmacion();

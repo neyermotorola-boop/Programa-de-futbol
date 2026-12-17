@@ -1,0 +1,153 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Cancha;
+use App\Models\Reserva;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** Reservas de canchas: un horario reservado queda bloqueado, sin cruces ni excepciones. */
+class ReservasCanchasTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const FECHA = '2026-11-12';
+
+    private User $negocio;
+    private Cancha $cancha;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow(Carbon::parse('2026-11-10 08:00:00', 'America/Bogota'));
+
+        $this->negocio = User::create([
+            'name' => 'Canchas Prueba', 'email' => 'c@prueba.com', 'password' => 'secreto123',
+            'slug' => 'canchas-prueba', 'tipo_negocio' => 'canchas',
+            'hora_apertura' => '06:00', 'hora_cierre' => '23:00', 'max_horas_por_reserva' => 4,
+        ]);
+        $this->cancha = Cancha::create(['user_id' => $this->negocio->id, 'nombre' => 'Cancha 1', 'activa' => true]);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function reservar(string $hora, int $horas = 1, ?Cancha $cancha = null, string $fecha = self::FECHA)
+    {
+        return $this->post('/reservas/canchas-prueba', [
+            'nombre_cliente' => 'Cliente', 'telefono' => '3001234567',
+            'cancha_id' => ($cancha ?? $this->cancha)->id,
+            'fecha' => $fecha, 'hora_inicio' => $hora, 'duracion_horas' => $horas,
+        ]);
+    }
+
+    private function total(?Cancha $cancha = null): int
+    {
+        return Reserva::where('cancha_id', ($cancha ?? $this->cancha)->id)->count();
+    }
+
+    public function test_una_hora_reservada_no_se_puede_volver_a_reservar(): void
+    {
+        $this->reservar('10:00')->assertSessionHasNoErrors();
+        $this->reservar('10:00')->assertSessionHasErrors('hora_inicio');
+        $this->assertSame(1, $this->total());
+    }
+
+    public function test_no_se_permiten_cruces_parciales(): void
+    {
+        $this->reservar('10:00', 2)->assertSessionHasNoErrors();        // 10:00 – 12:00
+
+        $this->reservar('11:00')->assertSessionHasErrors('hora_inicio'); // dentro
+        $this->reservar('09:00', 2)->assertSessionHasErrors('hora_inicio'); // termina a las 11
+        $this->reservar('09:00', 4)->assertSessionHasErrors('hora_inicio'); // la envuelve
+        $this->assertSame(1, $this->total());
+
+        // Las horas contiguas sí se pueden
+        $this->reservar('09:00')->assertSessionHasNoErrors();
+        $this->reservar('12:00')->assertSessionHasNoErrors();
+        $this->assertSame(3, $this->total());
+    }
+
+    public function test_otra_cancha_u_otro_dia_siguen_libres(): void
+    {
+        $otra = Cancha::create(['user_id' => $this->negocio->id, 'nombre' => 'Cancha 2', 'activa' => true]);
+        $this->reservar('10:00')->assertSessionHasNoErrors();
+
+        $this->reservar('10:00', 1, $otra)->assertSessionHasNoErrors();
+        $this->reservar('10:00', 1, null, '2026-11-13')->assertSessionHasNoErrors();
+    }
+
+    public function test_una_reserva_cancelada_libera_el_horario(): void
+    {
+        $this->reservar('10:00');
+        Reserva::first()->update(['estado' => 'cancelada']);
+
+        $this->reservar('10:00')->assertSessionHasNoErrors();
+        $this->assertSame(2, $this->total());
+    }
+
+    public function test_no_puede_terminar_despues_del_cierre_ni_dar_la_vuelta_a_medianoche(): void
+    {
+        $this->reservar('22:00', 2)->assertSessionHasErrors('hora_inicio'); // terminaría a las 24:00
+        $this->reservar('22:00', 4)->assertSessionHasErrors('hora_inicio'); // daría la vuelta a las 02:00
+        $this->reservar('05:00')->assertSessionHasErrors('hora_inicio');    // antes de abrir
+        $this->assertSame(0, $this->total());
+
+        $this->reservar('22:00')->assertSessionHasNoErrors();               // 22:00 – 23:00 cabe justo
+    }
+
+    public function test_solo_horas_en_punto(): void
+    {
+        $this->reservar('10:30')->assertSessionHasErrors('hora_inicio');
+        $this->assertSame(0, $this->total());
+    }
+
+    public function test_no_se_reserva_en_fechas_pasadas_ni_en_canchas_inactivas(): void
+    {
+        $this->reservar('10:00', 1, null, '2026-11-09')->assertSessionHasErrors('fecha');
+
+        $this->cancha->update(['activa' => false]);
+        $this->reservar('10:00')->assertSessionHasErrors('cancha_id');
+        $this->assertSame(0, $this->total());
+    }
+
+    public function test_no_se_reserva_la_cancha_de_otro_negocio(): void
+    {
+        $otroNegocio = User::create([
+            'name' => 'Otro', 'email' => 'o@prueba.com', 'password' => 'secreto123',
+            'slug' => 'otro', 'tipo_negocio' => 'canchas',
+        ]);
+        $ajena = Cancha::create(['user_id' => $otroNegocio->id, 'nombre' => 'Ajena', 'activa' => true]);
+
+        $this->reservar('10:00', 1, $ajena)->assertSessionHasErrors('cancha_id');
+        $this->assertSame(0, $this->total($ajena));
+    }
+
+    public function test_la_disponibilidad_muestra_las_horas_ocupadas(): void
+    {
+        $this->reservar('10:00', 2);
+
+        $this->getJson("/reservas/canchas-prueba/disponibilidad?fecha=" . self::FECHA . "&cancha_id={$this->cancha->id}")
+            ->assertOk()
+            ->assertJsonPath('ocupadas.0.inicio', '10:00')
+            ->assertJsonPath('ocupadas.0.fin', '12:00');
+    }
+
+    public function test_una_reserva_cancelada_no_se_puede_volver_a_confirmar(): void
+    {
+        $this->reservar('10:00');
+        $reserva = Reserva::first();
+        $reserva->update(['estado' => 'cancelada']);
+        $this->reservar('10:00'); // otro cliente toma el horario
+
+        $this->actingAs($this->negocio)->post("/admin/reservas/{$reserva->id}/confirmar");
+
+        $this->assertSame('cancelada', $reserva->fresh()->estado);
+    }
+}
