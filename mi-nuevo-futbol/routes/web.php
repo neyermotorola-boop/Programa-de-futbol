@@ -108,7 +108,7 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
     });
 });
 // Respaldo nocturno por correo (lo llama una tarea programada con la clave CRON_SECRET)
-Route::get('/cron/respaldo', \App\Http\Controllers\RespaldoCronController::class)->middleware('throttle:6,1')->name('cron.respaldo');
+Route::get('/cron/respaldo', \App\Http\Controllers\RespaldoCronController::class)->name('cron.respaldo');
 
 // Logos y fotos de cancha, guardados en la base de datos
 Route::get('/imagen/{id}', function (string $id) {
