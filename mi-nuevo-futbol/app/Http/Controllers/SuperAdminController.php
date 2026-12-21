@@ -72,7 +72,7 @@ class SuperAdminController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', 'string', 'min:8'],
             'slug' => ['nullable', 'string', 'max:50', 'alpha_dash', 'unique:users,slug'],
             'tipo_negocio' => ['required', 'in:canchas,salon,parqueadero'],
         ]);
@@ -148,7 +148,7 @@ class SuperAdminController extends Controller
             'hora_apertura' => ['nullable', 'date_format:H:i'],
             'hora_cierre' => ['nullable', 'date_format:H:i', 'after:hora_apertura'],
             'max_horas_por_reserva' => ['nullable', 'integer', 'min:1', 'max:12'],
-            'password' => ['nullable', 'string', 'min:6'],
+            'password' => ['nullable', 'string', 'min:8'],
         ]);
 
         $negocio->update([

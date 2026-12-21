@@ -35,7 +35,7 @@ class ParqueaderoEquipoController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', 'string', 'min:8'],
         ]);
 
         User::create([
@@ -69,7 +69,7 @@ class ParqueaderoEquipoController extends Controller
     {
         $this->delEquipo($operador);
 
-        $data = $request->validate(['password' => ['required', 'string', 'min:6']]);
+        $data = $request->validate(['password' => ['required', 'string', 'min:8']]);
 
         $operador->update(['password' => Hash::make($data['password']), 'remember_token' => null]);
         DB::table('sessions')->where('user_id', $operador->id)->delete();

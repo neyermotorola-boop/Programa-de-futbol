@@ -122,9 +122,50 @@ class ReservaController extends Controller
     {
         $negocio = $this->negocioActivo($slug);
 
+        // Un mismo teléfono no puede llenar la agenda: máximo 5 reservas nuevas por día en un negocio
+        $recientes = Reserva::where('user_id', $negocio->id)
+            ->where('telefono', (string) $request->input('telefono'))
+            ->where('created_at', '>=', now()->subDay())
+            ->count();
+        if ($recientes >= 5) {
+            return back()->withErrors(['telefono' => 'Este teléfono ya hizo varias reservas hoy. Para más, comunícate directamente con el negocio.'])->withInput();
+        }
+
         return $negocio->tipo_negocio === 'salon'
             ? $this->storeSalon($negocio, $slug, $request)
             : $this->storeCanchas($negocio, $slug, $request);
+    }
+
+    /** Pantalla de confirmación para que el cliente cancele su reserva (enlace firmado del correo). */
+    public function cancelacion(Reserva $reserva)
+    {
+        return $this->vistaCancelacion($reserva, $reserva->estado === 'cancelada' ? 'ya_cancelada' : ($reserva->yaEmpezo() ? 'ya_empezo' : 'confirmar'));
+    }
+
+    public function cancelacionConfirmar(Reserva $reserva)
+    {
+        if ($reserva->estado === 'cancelada') {
+            return $this->vistaCancelacion($reserva, 'ya_cancelada');
+        }
+        if ($reserva->yaEmpezo()) {
+            return $this->vistaCancelacion($reserva, 'ya_empezo');
+        }
+
+        $reserva->update(['estado' => 'cancelada']);
+
+        return $this->vistaCancelacion($reserva, 'cancelada');
+    }
+
+    private function vistaCancelacion(Reserva $reserva, string $resultado)
+    {
+        $reserva->loadMissing(['usuario', 'cancha', 'servicios']);
+
+        return view('reservas.cancelar-cliente', [
+            'reserva' => $reserva,
+            'negocio' => $reserva->usuario,
+            'esSalon' => $reserva->usuario->tipo_negocio === 'salon',
+            'resultado' => $resultado,
+        ]);
     }
 
     /** Canchas o salón: los únicos negocios que reciben reservas del público. */

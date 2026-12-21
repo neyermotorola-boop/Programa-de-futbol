@@ -62,6 +62,10 @@ class ConfirmacionReserva extends Mailable
             'negocio' => $negocio,
             'paleta' => $negocio->paletaCorreo(),
             'logo' => $negocio->urlLogo(),
+            // El cliente puede cancelar con este enlace firmado, válido hasta que empiece su reserva
+            'urlCancelar' => $r->exists
+                ? \Illuminate\Support\Facades\URL::temporarySignedRoute('reservas.cancelacion', \Carbon\Carbon::parse($r->fecha->format('Y-m-d') . ' ' . $r->hora_inicio, config('canchas.zona', 'America/Bogota')), ['reserva' => $r->id])
+                : null,
             'mensaje' => User::rellenarPlantilla($plantilla['mensaje'], $datos),
             'pie' => User::rellenarPlantilla($plantilla['pie'], $datos),
             'filas' => array_values(array_filter([

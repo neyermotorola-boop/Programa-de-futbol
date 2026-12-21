@@ -6,6 +6,8 @@ use Illuminate\Http\Request;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -35,6 +37,18 @@ class AuthController extends Controller
             'password' => ['required'],
         ]);
 
+        // Freno a la fuerza bruta: 5 intentos fallidos por minuto para un mismo correo desde una misma conexión,
+        // y 20 por minuto desde una misma conexión probando correos distintos
+        $porCorreo = 'login:' . Str::lower($credenciales['email']) . '|' . $request->ip();
+        $porIp = 'login-ip:' . $request->ip();
+        if (RateLimiter::tooManyAttempts($porCorreo, 5) || RateLimiter::tooManyAttempts($porIp, 20)) {
+            $espera = max(RateLimiter::availableIn($porCorreo), RateLimiter::availableIn($porIp));
+
+            return back()
+                ->withErrors(['email' => "Demasiados intentos. Espera {$espera} segundos y vuelve a intentarlo."])
+                ->onlyInput('email');
+        }
+
         // Si la contraseña es correcta pero la cuenta está desactivada, se le dice claro (no "datos incorrectos")
         $usuario = User::where('email', $credenciales['email'])->first();
         if ($usuario && ! $usuario->es_superadmin && ! $usuario->activo && Hash::check($credenciales['password'], $usuario->password)) {
@@ -59,10 +73,14 @@ class AuthController extends Controller
         }
 
         if (Auth::attempt($credenciales, $request->boolean('recordar'))) {
+            RateLimiter::clear($porCorreo);
             $request->session()->regenerate();
 
             return redirect()->intended(route(Auth::user()->rutaPanel()));
         }
+
+        RateLimiter::hit($porCorreo, 60);
+        RateLimiter::hit($porIp, 60);
 
         return back()
             ->withErrors(['email' => 'Correo o contraseña incorrectos.'])

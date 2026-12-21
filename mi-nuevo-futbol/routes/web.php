@@ -20,9 +20,15 @@ Route::get('/', function () {
 // Ejemplo: /reservas/mi-cancha
 // ---------------------------------------------------------
 Route::get('/reservas/{slug}', [ReservaController::class, 'index'])->name('reservas.index');
-Route::get('/reservas/{slug}/disponibilidad', [ReservaController::class, 'disponibilidad'])->name('reservas.disponibilidad');
-Route::get('/reservas/{slug}/disponibilidad-servicio', [ReservaController::class, 'disponibilidadServicio'])->name('reservas.disponibilidadServicio');
-Route::post('/reservas/{slug}', [ReservaController::class, 'store'])->name('reservas.store');
+Route::get('/reservas/{slug}/disponibilidad', [ReservaController::class, 'disponibilidad'])->middleware('throttle:disponibilidad')->name('reservas.disponibilidad');
+Route::get('/reservas/{slug}/disponibilidad-servicio', [ReservaController::class, 'disponibilidadServicio'])->middleware('throttle:disponibilidad')->name('reservas.disponibilidadServicio');
+Route::post('/reservas/{slug}', [ReservaController::class, 'store'])->middleware('throttle:reservas')->name('reservas.store');
+
+// Cancelación por el propio cliente, con el enlace firmado que le llega en el correo de confirmación
+Route::middleware('signed')->group(function () {
+    Route::get('/cancelar-reserva/{reserva}', [ReservaController::class, 'cancelacion'])->name('reservas.cancelacion');
+    Route::post('/cancelar-reserva/{reserva}', [ReservaController::class, 'cancelacionConfirmar'])->name('reservas.cancelacion.confirmar');
+});
 
 // ---------------------------------------------------------
 // Login

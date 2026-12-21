@@ -430,7 +430,7 @@
                                 <form method="POST" action="{{ route('parqueadero.equipo.clave', $op) }}" style="margin-bottom:8px">
                                     @csrf
                                     <div class="tarifa-acciones" style="margin-top:0">
-                                        <div class="control" style="flex:1; min-width:0"><x-icon name="lock" /><input type="password" name="password" placeholder="Nueva contraseña" minlength="6" autocomplete="new-password" aria-label="Nueva contraseña de {{ $op->name }}" required></div>
+                                        <div class="control" style="flex:1; min-width:0"><x-icon name="lock" /><input type="password" name="password" placeholder="Nueva contraseña" minlength="8" autocomplete="new-password" aria-label="Nueva contraseña de {{ $op->name }}" required></div>
                                         <button type="submit" class="btn btn-secondary btn-sm"><x-icon name="key" size="16" /> Cambiar</button>
                                     </div>
                                 </form>
@@ -451,7 +451,7 @@
                                 <div style="display:grid; gap:8px">
                                     <div class="control"><x-icon name="user" /><input type="text" name="name" placeholder="Nombre del operador" maxlength="100" required></div>
                                     <div class="control"><x-icon name="mail" /><input type="email" name="email" placeholder="Correo para iniciar sesión" autocomplete="off" required></div>
-                                    <div class="control"><x-icon name="lock" /><input type="password" name="password" placeholder="Contraseña (mínimo 6)" minlength="6" autocomplete="new-password" required></div>
+                                    <div class="control"><x-icon name="lock" /><input type="password" name="password" placeholder="Contraseña (mínimo 8)" minlength="8" autocomplete="new-password" required></div>
                                 </div>
                                 <div class="tarifa-acciones"><button type="submit" class="btn btn-success btn-sm"><x-icon name="plus" size="16" /> Crear operador</button></div>
                             </form>

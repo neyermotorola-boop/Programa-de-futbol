@@ -93,7 +93,7 @@
             </div>
             <div class="campo">
                 <label for="password">Contraseña</label>
-                <div class="control"><x-icon name="lock" /><input type="password" id="password" name="password" placeholder="Mínimo 6 caracteres" autocomplete="new-password" minlength="6" required></div>
+                <div class="control"><x-icon name="lock" /><input type="password" id="password" name="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" minlength="8" required></div>
             </div>
         </div>
 

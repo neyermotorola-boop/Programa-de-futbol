@@ -16,6 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // cabeceras para que los enlaces, los formularios y las cookies salgan en https.
         $middleware->trustProxies(at: '*');
 
+        $middleware->web(append: [\App\Http\Middleware\CabecerasSeguridad::class]);
+
         $middleware->alias([
             'cuenta.activa' => \App\Http\Middleware\CuentaActiva::class,
             'solo.reservas' => \App\Http\Middleware\SoloReservas::class,
