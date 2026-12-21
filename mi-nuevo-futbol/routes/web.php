@@ -101,6 +101,8 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
     Route::prefix('superadmin')->name('superadmin.')->group(function () {
         Route::get('/', [SuperAdminController::class, 'index'])->name('index');
         Route::get('/respaldo', [SuperAdminController::class, 'respaldo'])->name('respaldo');
+        Route::get('/colores', [SuperAdminController::class, 'colores'])->name('colores');
+        Route::post('/colores', [SuperAdminController::class, 'guardarColores'])->name('colores.guardar');
         Route::get('/crear', [SuperAdminController::class, 'crear'])->name('crear');
         Route::post('/crear', [SuperAdminController::class, 'guardar'])->name('guardar');
         Route::get('/{negocio}/editar', [SuperAdminController::class, 'editar'])->name('editar');

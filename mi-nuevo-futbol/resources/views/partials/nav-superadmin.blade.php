@@ -1,4 +1,5 @@
 {{-- Barra de navegación del super admin. Recibe $activo. --}}
+<style>:root { {!! auth()->user()->variablesMarca() !!} }</style>
 <header class="topbar">
     <div class="topbar-inner">
         <a href="{{ route('superadmin.index') }}" class="marca">
@@ -14,6 +15,9 @@
             </a>
             <a href="{{ route('superadmin.crear') }}" class="menu-link {{ $activo === 'crear' ? 'activo' : '' }}">
                 <x-icon name="plus" /><span>Crear negocio</span>
+            </a>
+            <a href="{{ route('superadmin.colores') }}" class="menu-link {{ $activo === 'colores' ? 'activo' : '' }}">
+                <x-icon name="sparkles" /><span>Colores</span>
             </a>
             <span class="menu-sep"></span>
             <form method="POST" action="{{ route('logout') }}">

@@ -169,6 +169,35 @@ class SuperAdminController extends Controller
             ->with('exito', 'Negocio actualizado correctamente.');
     }
 
+    /** Colores del propio panel del super admin (los negocios eligen los suyos en su Configuración). */
+    public function colores()
+    {
+        $this->verificarAcceso();
+
+        return view('superadmin.colores', ['admin' => Auth::user()]);
+    }
+
+    public function guardarColores(Request $request)
+    {
+        $this->verificarAcceso();
+        $admin = Auth::user();
+
+        if ($request->boolean('restablecer')) {
+            [$primario, $acento] = $admin->coloresPorDefecto();
+            $admin->update(['color_primario' => $primario, 'color_acento' => $acento]);
+
+            return redirect()->route('superadmin.colores')->with('exito', 'Colores restablecidos a los originales.');
+        }
+
+        $data = $request->validate([
+            'color_primario' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'color_acento' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
+        ]);
+        $admin->update(['color_primario' => strtoupper($data['color_primario']), 'color_acento' => strtoupper($data['color_acento'])]);
+
+        return redirect()->route('superadmin.colores')->with('exito', 'Colores guardados. Ya se ven en todo tu panel.');
+    }
+
     /**
      * Elimina un negocio por completo (sus canchas, servicios y reservas
      * se borran en cascada).
