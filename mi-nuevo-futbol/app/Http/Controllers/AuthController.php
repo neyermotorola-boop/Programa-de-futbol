@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\RateLimiter;
+use App\Services\Frenos;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
@@ -41,8 +41,8 @@ class AuthController extends Controller
         // y 20 por minuto desde una misma conexión probando correos distintos
         $porCorreo = 'login:' . Str::lower($credenciales['email']) . '|' . $request->ip();
         $porIp = 'login-ip:' . $request->ip();
-        if (RateLimiter::tooManyAttempts($porCorreo, 5) || RateLimiter::tooManyAttempts($porIp, 20)) {
-            $espera = max(RateLimiter::availableIn($porCorreo), RateLimiter::availableIn($porIp));
+        if (Frenos::demasiados($porCorreo, 5) || Frenos::demasiados($porIp, 20)) {
+            $espera = Frenos::espera($porCorreo, $porIp);
 
             return back()
                 ->withErrors(['email' => "Demasiados intentos. Espera {$espera} segundos y vuelve a intentarlo."])
@@ -73,14 +73,14 @@ class AuthController extends Controller
         }
 
         if (Auth::attempt($credenciales, $request->boolean('recordar'))) {
-            RateLimiter::clear($porCorreo);
+            Frenos::limpiar($porCorreo);
             $request->session()->regenerate();
 
             return redirect()->intended(route(Auth::user()->rutaPanel()));
         }
 
-        RateLimiter::hit($porCorreo, 60);
-        RateLimiter::hit($porIp, 60);
+        Frenos::sumar($porCorreo, 60);
+        Frenos::sumar($porIp, 60);
 
         return back()
             ->withErrors(['email' => 'Correo o contraseña incorrectos.'])

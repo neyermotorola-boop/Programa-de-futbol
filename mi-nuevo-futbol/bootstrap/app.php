@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'cuenta.activa' => \App\Http\Middleware\CuentaActiva::class,
+            'limite' => \App\Http\Middleware\LimiteSeguro::class,
             'solo.reservas' => \App\Http\Middleware\SoloReservas::class,
             'solo.parqueadero' => \App\Http\Middleware\SoloParqueadero::class,
         ]);

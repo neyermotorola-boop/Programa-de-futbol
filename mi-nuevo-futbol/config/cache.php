@@ -17,6 +17,10 @@ return [
 
     'default' => env('CACHE_STORE', 'database'),
 
+    // Dónde se cuentan los intentos (límite del login y de las reservas). Va a la base de datos porque en
+    // algunos hostings (Vercel) la caché de archivos no se puede escribir.
+    'limiter' => env('RATE_LIMIT_STORE', 'database'),
+
     /*
     |--------------------------------------------------------------------------
     | Cache Stores
