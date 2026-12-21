@@ -46,7 +46,7 @@
                     <div class="fila"><b id="claveAcceso">{{ $c['acceso'] }}</b></div></div>
             </div>
 
-            <div class="clave-aviso"><x-icon name="alert-circle" size="16" /> <span>Cópiala ahora: por seguridad <b>no se vuelve a mostrar</b>. Compártela con tu cliente. Su sesión anterior se cerró.</span></div>
+            <div class="clave-aviso"><x-icon name="alert-circle" size="16" /> <span>Cópiala ahora: por seguridad <b>no se vuelve a mostrar</b>. Compártela con tu cliente. Su sesión anterior se cerró. Al entrar por primera vez, <b>tendrá que crear su propia contraseña</b>.</span></div>
 
             <div class="clave-botones">
                 <button type="button" class="btn btn-primary" id="claveTodo"><x-icon name="copy" size="17" /> <span>Copiar todo</span></button>

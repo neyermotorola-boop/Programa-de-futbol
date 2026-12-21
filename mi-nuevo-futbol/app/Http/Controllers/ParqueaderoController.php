@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Mensualidad;
+use App\Models\ParqueaderoHistorial;
 use App\Models\ParqueaderoIngreso;
 use App\Models\TipoVehiculo;
 use Carbon\Carbon;
@@ -113,6 +114,8 @@ class ParqueaderoController extends Controller
             'entrada' => now(),
         ]);
 
+        ParqueaderoHistorial::registrar($negocio, 'ingreso', "Entró {$tipo->nombre}" . ($vigente ? ' con mensualidad vigente' : ''), $placa);
+
         $respuesta = redirect()->route('parqueadero.index')
             ->with('exito', "Ingreso registrado: {$tipo->nombre} {$placa}.")
             ->with('recibo', $this->ticketIngreso($ingreso));
@@ -158,7 +161,7 @@ class ParqueaderoController extends Controller
      */
     public function salir(ParqueaderoIngreso $ingreso)
     {
-        $this->negocio();
+        $negocio = $this->negocio();
         $this->propio($ingreso);
 
         if ($ingreso->salida) {
@@ -181,6 +184,10 @@ class ParqueaderoController extends Controller
             'cobrado_por' => Auth::id(),
         ]);
 
+        ParqueaderoHistorial::registrar($negocio, 'salida', $conMensualidad
+            ? 'Salió con mensualidad (sin cobro) tras ' . ParqueaderoIngreso::textoDuracion($minutos)
+            : 'Cobró $ ' . number_format($valor, 0, ',', '.') . ' por ' . ParqueaderoIngreso::textoDuracion($minutos), $ingreso->placa);
+
         return redirect()->route('parqueadero.index')->with('recibo', [
             'placa' => $ingreso->placa,
             'vehiculo' => $ingreso->vehiculo,
@@ -197,10 +204,11 @@ class ParqueaderoController extends Controller
     public function eliminar(ParqueaderoIngreso $ingreso)
     {
         $this->soloDueno();
-        $this->negocio();
+        $negocio = $this->negocio();
         $this->propio($ingreso);
         abort_if($ingreso->salida, 403, 'Solo se puede anular un ingreso que todavía no tiene salida.');
 
+        ParqueaderoHistorial::registrar($negocio, 'anulacion', "Anuló el ingreso de {$ingreso->vehiculo} que entró el " . $ingreso->entradaLocal()->format('d/m/Y h:i a'), $ingreso->placa);
         $ingreso->delete();
 
         return redirect()->route('parqueadero.index')->with('exito', "Ingreso de {$ingreso->placa} anulado.");
@@ -227,6 +235,7 @@ class ParqueaderoController extends Controller
         }
 
         $negocio->tiposVehiculo()->create($data + ['orden' => ($negocio->tiposVehiculo()->max('orden') ?? 0) + 1]);
+        ParqueaderoHistorial::registrar($negocio, 'tarifa', "Creó el tipo {$data['nombre']} a $ " . number_format((float) $data['tarifa_valor'], 0, ',', '.') . ' por ' . $data['tarifa_tipo']);
 
         return redirect()->route('parqueadero.index')->with('exito', "Tipo {$data['nombre']} agregado.");
     }
@@ -244,7 +253,9 @@ class ParqueaderoController extends Controller
             return back()->withErrors(['nombre' => "Ya tienes un tipo llamado {$data['nombre']}."])->withInput();
         }
 
+        $antes = $tipo->nombre . ' a $ ' . number_format($tipo->tarifa_valor, 0, ',', '.') . ' por ' . $tipo->tarifa_tipo;
         $tipo->update($data);
+        ParqueaderoHistorial::registrar($tipo->usuario, 'tarifa', "Cambió {$antes} → {$data['nombre']} a $ " . number_format((float) $data['tarifa_valor'], 0, ',', '.') . ' por ' . $data['tarifa_tipo']);
         // Los que están dentro ahora conservan el nombre al día
         $tipo->ingresos()->dentro()->update(['vehiculo' => $data['nombre']]);
 
@@ -264,6 +275,7 @@ class ParqueaderoController extends Controller
             return back()->withErrors(['nombre' => 'Debe quedar al menos un tipo de vehículo.']);
         }
 
+        ParqueaderoHistorial::registrar($negocio, 'tarifa', "Eliminó el tipo {$tipo->nombre}");
         $tipo->delete();
 
         return redirect()->route('parqueadero.index')->with('exito', "Tipo {$tipo->nombre} eliminado. Su historial se conserva.");

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Mensualidad;
+use App\Models\ParqueaderoHistorial;
 use App\Models\ParqueaderoIngreso;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -79,6 +80,7 @@ class ParqueaderoMensualidadController extends Controller
             'cobrado_por' => Auth::id(),
         ]);
         $mensualidad->update(['vence' => $pago->hasta->toDateString()]);
+        ParqueaderoHistorial::registrar($dueno, 'mensualidad', "Creó la mensualidad de {$data['cliente']} por $ " . number_format((float) $data['valor'], 0, ',', '.') . ' hasta el ' . $mensualidad->vence->format('d/m/Y'), $placa);
 
         return $this->volver("Mensualidad de {$placa} creada. " . ($mensualidad->vigente()
             ? 'Vigente hasta el ' . $mensualidad->vence->format('d/m/Y') . '.'
@@ -93,6 +95,7 @@ class ParqueaderoMensualidadController extends Controller
         $data = $request->validate(['valor' => ['required', 'numeric', 'min:0', 'max:99999999']]);
 
         $mensualidad->renovar((float) $data['valor'], Auth::id());
+        ParqueaderoHistorial::registrar($this->dueno(), 'mensualidad', "Renovó la mensualidad de {$mensualidad->cliente} por $ " . number_format((float) $data['valor'], 0, ',', '.') . ' hasta el ' . $mensualidad->vence->format('d/m/Y'), $mensualidad->placa);
 
         return $this->volver("Mensualidad de {$mensualidad->placa} renovada hasta el " . $mensualidad->vence->format('d/m/Y') . '.');
     }
@@ -107,6 +110,7 @@ class ParqueaderoMensualidadController extends Controller
         }
 
         $mensualidad->update(['activa' => ! $mensualidad->activa]);
+        ParqueaderoHistorial::registrar($this->dueno(), 'mensualidad', ($mensualidad->activa ? 'Reactivó' : 'Dio de baja') . " la mensualidad de {$mensualidad->cliente}", $mensualidad->placa);
 
         return $this->volver($mensualidad->activa
             ? "Mensualidad de {$mensualidad->placa} reactivada."

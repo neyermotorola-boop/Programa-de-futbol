@@ -85,6 +85,7 @@ class SuperAdminController extends Controller
             'password' => Hash::make($data['password']),
             'slug' => ($data['slug'] ?? null) ?: $this->slugDisponible($data['name']),
             'tipo_negocio' => $data['tipo_negocio'],
+            'debe_cambiar_clave' => true,
             // Un parqueadero atiende todo el día; los demás parten de un horario que ellos ajustan
             'hora_apertura' => $esParqueadero ? '00:00' : '06:00',
             'hora_cierre' => $esParqueadero ? '23:59' : '23:00',
@@ -161,7 +162,7 @@ class SuperAdminController extends Controller
         ]);
 
         if (! empty($data['password'])) {
-            $negocio->update(['password' => Hash::make($data['password'])]);
+            $negocio->update(['password' => Hash::make($data['password']), 'debe_cambiar_clave' => true]);
         }
 
         return redirect()
@@ -260,7 +261,7 @@ class SuperAdminController extends Controller
             }
         } while (! preg_match('/[A-Z]/', $clave) || ! preg_match('/[a-z]/', $clave) || ! preg_match('/[0-9]/', $clave));
 
-        $negocio->update(['password' => Hash::make($clave), 'remember_token' => null]);
+        $negocio->update(['password' => Hash::make($clave), 'remember_token' => null, 'debe_cambiar_clave' => true]);
         DB::table('sessions')->where('user_id', $negocio->id)->delete();
 
         return back()->with('credenciales', [
@@ -277,6 +278,7 @@ class SuperAdminController extends Controller
     public function agregarCancha(Request $request, User $negocio)
     {
         $this->verificarAcceso();
+        abort_if($negocio->esParqueadero() || $negocio->es_superadmin, 404);
 
         $data = $request->validate(['nombre' => ['required', 'string', 'max:50']]);
 
@@ -308,6 +310,7 @@ class SuperAdminController extends Controller
     public function agregarServicio(Request $request, User $negocio)
     {
         $this->verificarAcceso();
+        abort_unless($negocio->tipo_negocio === 'salon', 404);
 
         $data = $request->validate([
             'nombre' => ['required', 'string', 'max:50'],

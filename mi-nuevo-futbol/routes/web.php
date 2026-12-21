@@ -41,7 +41,11 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 // Panel privado (protegido: exige haber iniciado sesión).
 // Cada negocio solo ve sus propias canchas y reservas.
 // ---------------------------------------------------------
-Route::middleware(['auth', 'cuenta.activa'])->group(function () {
+Route::middleware(['auth', 'cuenta.activa', 'clave.al.dia'])->group(function () {
+    // Cambio de contraseña propio: obligatorio en el primer ingreso de una cuenta con clave temporal
+    Route::get('/cambiar-clave', [\App\Http\Controllers\ClaveController::class, 'mostrar'])->name('clave.cambiar');
+    Route::post('/cambiar-clave', [\App\Http\Controllers\ClaveController::class, 'actualizar'])->name('clave.actualizar');
+
     // -------------------------------------------------------
     // Parqueadero: ingreso de placas, salida con cobro y tarifa
     // -------------------------------------------------------
@@ -58,6 +62,7 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
         Route::post('/equipo', [ParqueaderoEquipoController::class, 'crear'])->name('equipo.crear');
         Route::post('/equipo/{operador}/estado', [ParqueaderoEquipoController::class, 'estado'])->name('equipo.estado');
         Route::post('/equipo/{operador}/clave', [ParqueaderoEquipoController::class, 'clave'])->name('equipo.clave');
+        Route::get('/historial', [\App\Http\Controllers\ParqueaderoHistorialController::class, 'index'])->name('historial');
         Route::get('/dashboard', [ParqueaderoDashboardController::class, 'index'])->name('dashboard');
         Route::get('/dashboard/excel', [ParqueaderoDashboardController::class, 'excel'])->name('dashboard.excel');
         Route::get('/{ingreso}/ticket', 'ticket')->name('ticket');
@@ -70,10 +75,11 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
     Route::get('/admin/semana', [ReservaController::class, 'semana'])->name('reservas.semana');
     Route::get('/admin/dashboard', [DashboardController::class, 'index'])->name('dashboard.index');
     Route::get('/admin/dashboard/excel', [DashboardController::class, 'excel'])->name('dashboard.excel');
-    Route::post('/admin/reservas', [ReservaController::class, 'crear'])->name('reservas.crear');
+    // Solo canchas: reservas hechas por el dueño y marca de no asistió
+    Route::post('/admin/reservas', [ReservaController::class, 'crear'])->middleware('solo.tipo:canchas')->name('reservas.crear');
     Route::post('/admin/reservas/{reserva}/confirmar', [ReservaController::class, 'confirmar'])->name('reservas.confirmar');
     Route::post('/admin/reservas/{reserva}/cancelar', [ReservaController::class, 'cancelar'])->name('reservas.cancelar');
-    Route::post('/admin/reservas/{reserva}/asistencia', [ReservaController::class, 'asistencia'])->name('reservas.asistencia');
+    Route::post('/admin/reservas/{reserva}/asistencia', [ReservaController::class, 'asistencia'])->middleware('solo.tipo:canchas')->name('reservas.asistencia');
 
     // -------------------------------------------------------
     // Configuración del negocio: marca, horario, canchas/profesionales y servicios
@@ -86,12 +92,18 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
         Route::post('/recursos', 'agregarRecurso')->name('recursos.agregar');
         Route::post('/recursos/{cancha}', 'actualizarRecurso')->name('recursos.actualizar');
         Route::post('/recursos/{cancha}/eliminar', 'eliminarRecurso')->name('recursos.eliminar');
-        Route::post('/categorias', 'crearCategoria')->name('categorias.crear');
-        Route::post('/categorias/{categoria}', 'actualizarCategoria')->name('categorias.actualizar');
-        Route::post('/categorias/{categoria}/eliminar', 'eliminarCategoria')->name('categorias.eliminar');
-        Route::post('/servicios', 'agregarServicio')->name('servicios.agregar');
-        Route::post('/servicios/{servicio}', 'actualizarServicio')->name('servicios.actualizar');
-        Route::post('/servicios/{servicio}/eliminar', 'eliminarServicio')->name('servicios.eliminar');
+        // Deportes y superficies: solo canchas
+        Route::middleware('solo.tipo:canchas')->group(function () {
+            Route::post('/categorias', 'crearCategoria')->name('categorias.crear');
+            Route::post('/categorias/{categoria}', 'actualizarCategoria')->name('categorias.actualizar');
+            Route::post('/categorias/{categoria}/eliminar', 'eliminarCategoria')->name('categorias.eliminar');
+        });
+        // Servicios: solo salón
+        Route::middleware('solo.tipo:salon')->group(function () {
+            Route::post('/servicios', 'agregarServicio')->name('servicios.agregar');
+            Route::post('/servicios/{servicio}', 'actualizarServicio')->name('servicios.actualizar');
+            Route::post('/servicios/{servicio}/eliminar', 'eliminarServicio')->name('servicios.eliminar');
+        });
     });
     });
 

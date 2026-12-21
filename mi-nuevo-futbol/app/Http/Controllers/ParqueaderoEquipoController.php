@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ParqueaderoHistorial;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,16 +39,19 @@ class ParqueaderoEquipoController extends Controller
             'password' => ['required', 'string', 'min:8'],
         ]);
 
-        User::create([
+        $operador = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
             'tipo_negocio' => 'parqueadero',
             'negocio_id' => $dueno->id,
+            'debe_cambiar_clave' => true,
         ]);
 
+        ParqueaderoHistorial::registrar($dueno, 'equipo', "Creó al operador {$operador->name} ({$operador->email})");
+
         return redirect()->to(route('parqueadero.index') . '#equipo')
-            ->with('exito', "Operador {$data['name']} creado. Ya puede entrar con {$data['email']} para registrar ingresos y salidas.");
+            ->with('exito', "Operador {$data['name']} creado. Entrará con {$data['email']} y la contraseña que le diste, y en su primer ingreso tendrá que crear la suya.");
     }
 
     /** Activa o desactiva a un operador. Desactivado: no entra y se le cierra la sesión abierta. */
@@ -56,6 +60,7 @@ class ParqueaderoEquipoController extends Controller
         $this->delEquipo($operador);
 
         $operador->update(['activo' => ! $operador->activo]);
+        ParqueaderoHistorial::registrar($this->dueno(), 'equipo', ($operador->activo ? 'Activó' : 'Desactivó') . " al operador {$operador->name}");
 
         if (! $operador->activo) {
             DB::table('sessions')->where('user_id', $operador->id)->delete();
@@ -71,10 +76,11 @@ class ParqueaderoEquipoController extends Controller
 
         $data = $request->validate(['password' => ['required', 'string', 'min:8']]);
 
-        $operador->update(['password' => Hash::make($data['password']), 'remember_token' => null]);
+        $operador->update(['password' => Hash::make($data['password']), 'remember_token' => null, 'debe_cambiar_clave' => true]);
         DB::table('sessions')->where('user_id', $operador->id)->delete();
+        ParqueaderoHistorial::registrar($this->dueno(), 'equipo', "Cambió la contraseña del operador {$operador->name}");
 
         return redirect()->to(route('parqueadero.index') . '#equipo')
-            ->with('exito', "Se cambió la contraseña de {$operador->name}.");
+            ->with('exito', "Se cambió la contraseña de {$operador->name}. En su próximo ingreso tendrá que crear una propia.");
     }
 }

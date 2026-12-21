@@ -19,6 +19,9 @@
             <a href="{{ route('superadmin.colores') }}" class="menu-link {{ $activo === 'colores' ? 'activo' : '' }}">
                 <x-icon name="sparkles" /><span>Colores</span>
             </a>
+            <a href="{{ route('clave.cambiar') }}" class="menu-link {{ ($activo ?? '') === 'clave' ? 'activo' : '' }}" title="Cambiar mi contraseña">
+                <x-icon name="key" /><span><b class="largo">Contraseña</b><b class="corto">Clave</b></span>
+            </a>
             <span class="menu-sep"></span>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf

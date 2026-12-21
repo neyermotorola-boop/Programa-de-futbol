@@ -25,6 +25,9 @@
             <a href="{{ route('reservas.index', $negocio->slug) }}" class="menu-link" target="_blank">
                 <x-icon name="globe" /><span><b class="largo">Mi página</b><b class="corto">Web</b></span>
             </a>
+            <a href="{{ route('clave.cambiar') }}" class="menu-link {{ ($activo ?? '') === 'clave' ? 'activo' : '' }}" title="Cambiar mi contraseña">
+                <x-icon name="key" /><span><b class="largo">Contraseña</b><b class="corto">Clave</b></span>
+            </a>
             <span class="menu-sep"></span>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf

@@ -50,6 +50,8 @@ class ReservaController extends Controller
     public function disponibilidad(string $slug, Request $request)
     {
         $negocio = $this->negocioActivo($slug);
+        // Un salón agenda por servicio: sus horarios no se consultan por "cancha"
+        abort_unless($negocio->tipo_negocio === 'canchas', 404);
 
         $data = $request->validate([
             'fecha' => ['required', 'date_format:Y-m-d'],
@@ -87,6 +89,7 @@ class ReservaController extends Controller
     public function disponibilidadServicio(string $slug, Request $request)
     {
         $negocio = $this->negocioActivo($slug);
+        abort_unless($negocio->tipo_negocio === 'salon', 404);
 
         $data = $request->validate([
             'fecha' => ['required', 'date_format:Y-m-d'],
