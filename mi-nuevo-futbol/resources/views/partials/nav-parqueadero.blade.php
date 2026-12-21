@@ -13,6 +13,9 @@
             <a href="{{ route('parqueadero.index') }}" class="menu-link {{ ($activo ?? 'panel') === 'panel' ? 'activo' : '' }}">
                 <x-icon name="car" /><span><b class="largo">Panel del parqueadero</b><b class="corto">Panel</b></span>
             </a>
+            <a href="{{ route('parqueadero.caja') }}" class="menu-link {{ ($activo ?? '') === 'caja' ? 'activo' : '' }}">
+                <x-icon name="dollar" /><span><b class="largo">Caja</b><b class="corto">Caja</b></span>
+            </a>
             @unless (auth()->user()->esOperador())
             <a href="{{ route('parqueadero.historial') }}" class="menu-link {{ ($activo ?? '') === 'historial' ? 'activo' : '' }}">
                 <x-icon name="receipt" /><span><b class="largo">Historial</b><b class="corto">Historial</b></span>

@@ -29,6 +29,18 @@ class ParqueaderoEquipoController extends Controller
         abort_unless($operador->negocio_id === $this->dueno()->id, 404);
     }
 
+    /** El dueño decide si sus operadores pueden aplicar descuentos y cortesías al cobrar. */
+    public function ajustes(Request $request)
+    {
+        $dueno = $this->dueno();
+        $permite = $request->boolean('permite_descuento_operadores');
+        $dueno->update(['permite_descuento_operadores' => $permite]);
+        ParqueaderoHistorial::registrar($dueno, 'equipo', ($permite ? 'Permitió' : 'Quitó el permiso a') . ' los operadores para aplicar descuentos y cortesías');
+
+        return redirect()->to(route('parqueadero.index') . '#equipo')
+            ->with('exito', $permite ? 'Tus operadores ahora pueden aplicar descuentos y cortesías (con motivo).' : 'Solo tú puedes aplicar descuentos y cortesías.');
+    }
+
     public function crear(Request $request)
     {
         $dueno = $this->dueno();

@@ -130,6 +130,12 @@
                 <div><x-icon name="clock" size="17" /> Tiempo <span>{{ $recibo['duracion'] }}</span></div>
             @endunless
             <div><x-icon name="tag" size="17" /> Tarifa <span>{{ $recibo['tarifa'] }}</span></div>
+            @if (! $esIngreso && ($recibo['descuento'] ?? 0) > 0)
+                <div><x-icon name="tag" size="17" /> Descuento <span>- $ {{ number_format($recibo['descuento'], 0, ',', '.') }}@if (! empty($recibo['motivo'])) ({{ $recibo['motivo'] }})@endif</span></div>
+            @endif
+            @if (! $esIngreso && ! empty($recibo['metodo']))
+                <div><x-icon name="receipt" size="17" /> Pago <span>{{ ucfirst($recibo['metodo']) }}</span></div>
+            @endif
             @if (! empty($recibo['atendio']))
                 <div><x-icon name="user" size="17" /> Atendió <span>{{ $recibo['atendio'] }}</span></div>
             @endif
@@ -221,6 +227,8 @@
             : [['Entrada: ' + datos.entrada], ['Salida: ' + datos.salida], ['Tiempo: ' + datos.duracion], null, ['TOTAL'], [datos.total, 'grande']]),
         null,
         ['Tarifa: ' + datos.tarifa],
+        ...(!datos.es_ingreso && datos.descuento > 0 ? [['Descuento: -$ ' + Number(datos.descuento).toLocaleString('es-CO')]] : []),
+        ...(!datos.es_ingreso && datos.metodo ? [['Pago: ' + datos.metodo]] : []),
         ...(datos.atendio ? [['Atendió: ' + datos.atendio]] : []),
         ...(datos.es_ingreso ? [['Conserve este ticket para retirar su vehículo.']] : [['¡Gracias por su visita!']]),
     ];

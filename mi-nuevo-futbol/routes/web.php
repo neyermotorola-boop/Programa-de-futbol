@@ -62,10 +62,17 @@ Route::middleware(['auth', 'cuenta.activa', 'clave.al.dia'])->group(function () 
         Route::post('/equipo', [ParqueaderoEquipoController::class, 'crear'])->name('equipo.crear');
         Route::post('/equipo/{operador}/estado', [ParqueaderoEquipoController::class, 'estado'])->name('equipo.estado');
         Route::post('/equipo/{operador}/clave', [ParqueaderoEquipoController::class, 'clave'])->name('equipo.clave');
+        Route::get('/cobros', 'cobros')->name('cobros');
+        Route::get('/caja', [\App\Http\Controllers\ParqueaderoCajaController::class, 'index'])->name('caja');
+        Route::post('/equipo/ajustes', [ParqueaderoEquipoController::class, 'ajustes'])->name('equipo.ajustes');
         Route::get('/historial', [\App\Http\Controllers\ParqueaderoHistorialController::class, 'index'])->name('historial');
         Route::get('/dashboard', [ParqueaderoDashboardController::class, 'index'])->name('dashboard');
         Route::get('/dashboard/excel', [ParqueaderoDashboardController::class, 'excel'])->name('dashboard.excel');
         Route::get('/{ingreso}/ticket', 'ticket')->name('ticket');
+        Route::get('/{ingreso}/cobro', 'cobro')->name('cobro');
+        Route::get('/{ingreso}/recibo', 'recibo')->name('recibo');
+        Route::post('/{ingreso}/entrada', 'corregirEntrada')->name('entrada');
+        Route::post('/{ingreso}/reabrir', 'reabrir')->name('reabrir');
         Route::post('/{ingreso}/salida', 'salir')->name('salir');
         Route::post('/{ingreso}/eliminar', 'eliminar')->name('eliminar');
     });

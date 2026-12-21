@@ -12,6 +12,7 @@ class ParqueaderoIngreso extends Model
 
     protected $fillable = [
         'user_id', 'tipo_id', 'mensualidad_id', 'vehiculo', 'placa', 'registrado_por', 'cobrado_por', 'entrada', 'salida', 'minutos', 'tarifa_tipo', 'tarifa_valor', 'valor_cobrado',
+        'valor_calculado', 'descuento', 'motivo_descuento', 'metodo_pago',
     ];
 
     /** Zona horaria en que se muestran las horas de entrada y salida. */
@@ -24,6 +25,8 @@ class ParqueaderoIngreso extends Model
             'salida' => 'datetime',
             'tarifa_valor' => 'float',
             'valor_cobrado' => 'float',
+            'valor_calculado' => 'float',
+            'descuento' => 'float',
         ];
     }
 
@@ -74,6 +77,16 @@ class ParqueaderoIngreso extends Model
         $unidades = $tipo === 'minuto' ? $minutos : (int) ceil($minutos / 60);
 
         return round($unidades * $valor, 2);
+    }
+
+    /** La tarifa con que se cobró (o se cobra), tal como quedó guardada al salir. */
+    public function textoTarifaCobrada(): string
+    {
+        if ($this->tarifa_tipo === 'mensualidad') {
+            return 'Mensualidad vigente';
+        }
+
+        return '$ ' . number_format((float) $this->tarifa_valor, 0, ',', '.') . ' por ' . ($this->tarifa_tipo === 'minuto' ? 'minuto' : 'hora');
     }
 
     public function scopeDentro($query)

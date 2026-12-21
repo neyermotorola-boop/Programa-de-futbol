@@ -29,6 +29,7 @@ class ParqueaderoHistorial extends Model
         'tarifa' => 'Tarifas y tipos',
         'mensualidad' => 'Mensualidades',
         'equipo' => 'Equipo',
+        'correccion' => 'Correcciones',
     ];
 
     public function actor(): BelongsTo

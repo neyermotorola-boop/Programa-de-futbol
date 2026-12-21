@@ -23,6 +23,40 @@
     .vista { display: none; }
     .vista.activa { display: block; }
 
+    /* ---------- Cupo, buscador, reglas de tarifa y ventanas de salida / corrección ---------- */
+    .vehiculo small.cupo { display: block; margin-top: 2px; font-weight: 600; }
+    .vehiculo small.cupo.lleno { color: var(--error); }
+    .vehiculo input:disabled + label { opacity: .5; cursor: not-allowed; }
+    .buscador-placa { margin-bottom: 10px; }
+    details.reglas { margin-top: 10px; border-radius: 12px; background: color-mix(in srgb, var(--linea) 4%, transparent); }
+    details.reglas > summary { cursor: pointer; padding: 9px 12px; font-size: 13px; font-weight: 600; color: var(--texto-suave); display: flex; gap: 8px; align-items: center; list-style: none; }
+    details.reglas > summary::-webkit-details-marker { display: none; }
+    details.reglas > summary span { font-weight: 400; color: var(--muted); }
+    .reglas-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding: 4px 12px 12px; }
+    .reglas-rejilla label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--texto-suave); }
+    .reglas-rejilla label small { font-weight: 400; color: var(--muted); font-size: 11.5px; }
+    .reglas-rejilla fieldset.noche { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; border: 1px dashed var(--borde-fuerte); border-radius: 12px; padding: 10px 12px 12px; margin: 0; }
+    .reglas-rejilla fieldset.noche legend { padding: 0 6px; font-size: 12.5px; font-weight: 700; color: var(--texto-suave); }
+    .reglas-rejilla fieldset.noche legend small { font-weight: 400; color: var(--muted); }
+    .modal-sal { position: fixed; inset: 0; z-index: 210; display: grid; place-items: center; padding: 18px; overflow-y: auto; background: color-mix(in srgb, var(--fondo) 55%, rgba(0,0,0,.55)); backdrop-filter: blur(6px); }
+    .modal-sal[hidden] { display: none; }
+    .modal-caja { width: 100%; max-width: 430px; margin: auto; padding: 24px 22px 20px; border-radius: 22px; background: var(--superficie); box-shadow: 0 40px 90px -30px rgba(0,0,0,.6), 0 0 0 1px color-mix(in srgb, var(--linea) 8%, transparent); display: grid; gap: 12px; }
+    .modal-caja h2 { margin: 0; font-size: 20px; }
+    .modal-caja label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--texto-suave); }
+    .ms-placa { font-family: var(--fuente-titulo); font-size: 24px; font-weight: 800; letter-spacing: 3px; }
+    .ms-placa small { display: block; font-family: var(--fuente); font-size: 12.5px; letter-spacing: 0; font-weight: 500; color: var(--muted); }
+    .ms-fila { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--texto-suave); }
+    .ms-fila b { color: var(--linea); font-variant-numeric: tabular-nums; }
+    .ms-notas { font-size: 12.5px; color: var(--muted); }
+    .ms-total { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 14px; border-radius: 14px; background: linear-gradient(160deg, color-mix(in srgb, var(--floodlight) 14%, var(--superficie-alta)), var(--superficie-alta)); }
+    .ms-total b { font-family: var(--fuente-titulo); font-size: 26px; font-variant-numeric: tabular-nums; }
+    .ms-pago { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .ms-pago label { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--borde-fuerte); cursor: pointer; font-weight: 600; }
+    .ms-pago label:has(input:checked) { border-color: var(--floodlight); background: color-mix(in srgb, var(--floodlight) 12%, transparent); }
+    .ms-desc { display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--linea) 4%, transparent); }
+    .ms-botones { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
+    .ms-error { color: var(--error); font-size: 13px; }
+
     /* ---------- Operación: ingreso a la izquierda, vehículos dentro a la derecha ---------- */
     .operacion { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 16px; align-items: start; }
     .operacion > .tarjeta:first-child { position: sticky; top: 92px; }
@@ -203,9 +237,10 @@
                             @csrf
                             <div class="vehiculos" role="radiogroup" aria-label="Tipo de vehículo">
                                 @foreach ($tipos as $t)
+                                    @php $lleno = $t->cupo && ($ocupacion[$t->id] ?? 0) >= $t->cupo; @endphp
                                     <div class="vehiculo">
-                                        <input type="radio" name="tipo_id" id="tipo{{ $t->id }}" value="{{ $t->id }}" @checked($tipoElegido === $t->id) required>
-                                        <label for="tipo{{ $t->id }}"><x-icon :name="$t->icono()" size="22" /><span>{{ $t->nombre }}<small>{{ $t->textoTarifa() }}</small></span></label>
+                                        <input type="radio" name="tipo_id" id="tipo{{ $t->id }}" value="{{ $t->id }}" @checked($tipoElegido === $t->id && ! $lleno) @disabled($lleno) required>
+                                        <label for="tipo{{ $t->id }}"><x-icon :name="$t->icono()" size="22" /><span>{{ $t->nombre }}<small>{{ $t->textoTarifa() }}</small>@if ($t->cupo)<small class="cupo {{ $lleno ? 'lleno' : '' }}">{{ $lleno ? 'Lleno' : 'Cupo' }}: {{ $ocupacion[$t->id] ?? 0 }}/{{ $t->cupo }}</small>@endif</span></label>
                                     </div>
                                 @endforeach
                             </div>
@@ -226,23 +261,25 @@
                         @if ($dentro->isEmpty())
                             <div class="sin-items">No hay vehículos dentro en este momento.</div>
                         @else
+                            @if ($dentro->count() > 4)
+                                <div class="buscador-placa control"><x-icon name="search" /><input type="search" id="buscarPlaca" placeholder="Buscar placa…" autocomplete="off" aria-label="Buscar placa entre los vehículos dentro"></div>
+                                <div class="sin-items" id="sinResultados" hidden>Ningún vehículo dentro coincide con esa placa.</div>
+                            @endif
                             <div class="coches-scroll">
                                 <div class="coches" id="coches">
                                     @foreach ($dentro as $c)
-                                        <article class="coche" data-entrada="{{ $c->entrada->getTimestampMs() }}" data-tipo="{{ $c->mensualidad_id ? 'mensualidad' : $c->tipo->tarifa_tipo }}" data-valor="{{ $c->mensualidad_id ? 0 : $c->tipo->tarifa_valor }}">
+                                        <article class="coche" data-id="{{ $c->id }}" data-placa="{{ $c->placa }}" data-entrada="{{ $c->entrada->getTimestampMs() }}" data-valor-ahora="{{ $valoresAhora[$c->id] ?? 0 }}">
                                             <span class="placa"><x-icon :name="TipoVehiculo::iconoPara($c->vehiculo)" size="20" /> {{ $c->placa }}</span>
                                             <div class="detalle">
                                                 <span>{{ $c->vehiculo }} · entró <b>{{ $c->entradaLocal()->format('d/m h:i a') }}</b>@if ($c->mensualidad_id) <span class="chip verde" style="margin-left:6px">Mensualidad</span>@endif</span>
                                                 <span>Lleva <b class="tiempo">—</b></span>
                                             </div>
                                             <div class="cobro">
-                                                <div class="valor-vivo"><span class="monto">—</span><small>a cobrar ahora</small></div>
-                                                <form method="POST" action="{{ route('parqueadero.salir', $c) }}" class="form-salida" data-placa="{{ $c->placa }}">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-success btn-sm"><x-icon name="log-out" size="16" /> Salida</button>
-                                                </form>
+                                                <div class="valor-vivo"><span class="monto">{{ $dinero($valoresAhora[$c->id] ?? 0) }}</span><small>a cobrar ahora</small></div>
+                                                <button type="button" class="btn btn-success btn-sm btn-salida" data-cobro="{{ route('parqueadero.cobro', $c) }}" data-accion="{{ route('parqueadero.salir', $c) }}"><x-icon name="log-out" size="16" /> Salida</button>
                                                 <a href="{{ route('parqueadero.ticket', $c) }}" class="btn btn-secondary btn-sm btn-icon" aria-label="Imprimir ticket de {{ $c->placa }}" title="Imprimir ticket"><x-icon name="receipt" size="16" /></a>
                                                 @unless ($esOperador)
+                                                    <button type="button" class="btn btn-secondary btn-sm btn-icon btn-corregir" aria-label="Corregir la hora de entrada de {{ $c->placa }}" title="Corregir hora de entrada" data-accion="{{ route('parqueadero.entrada', $c) }}" data-entrada="{{ $c->entradaLocal()->format('Y-m-d\TH:i') }}"><x-icon name="clock" size="16" /></button>
                                                     <form method="POST" action="{{ route('parqueadero.eliminar', $c) }}" onsubmit="return confirm('¿Anular el ingreso de {{ $c->placa }}? Úsalo solo si se registró por error.');">
                                                         @csrf
                                                         <button type="submit" class="btn btn-danger btn-sm btn-icon" aria-label="Anular ingreso de {{ $c->placa }}" title="Anular ingreso"><x-icon name="trash" size="16" /></button>
@@ -262,7 +299,7 @@
                 {{-- ================= TARIFAS ================= --}}
                 <section class="vista" id="vista-tarifas" role="tabpanel">
                     <div class="vista-cab">
-                        <div><h2>Tipos de vehículo y tarifas</h2><p>La tarifa se aplica a las próximas salidas. Por hora: cada hora o fracción cuenta completa. Por minuto: tiempo exacto.</p></div>
+                        <div><h2>Tipos de vehículo y tarifas</h2><p>La tarifa se aplica a las próximas salidas. Por hora: cada hora o fracción cuenta completa. Por minuto: tiempo exacto. En «Reglas opcionales» puedes poner minutos de gracia, un tope por día, una tarifa de noche completa y un cupo.</p></div>
                     </div>
                     @if ($sinTarifa > 0)
                         <div class="aviso-tarifa"><x-icon name="alert-circle" size="17" /> <span>{{ $sinTarifa === 1 ? 'Hay un tipo de vehículo' : "Hay {$sinTarifa} tipos de vehículo" }} con tarifa en $ 0: se cobraría gratis. Defínela abajo.</span></div>
@@ -280,6 +317,23 @@
                                         </select></div>
                                         <div class="control"><x-icon name="dollar" /><input type="number" name="tarifa_valor" min="0" step="1" value="{{ (int) $t->tarifa_valor }}" aria-label="Valor de la tarifa" required></div>
                                     </div>
+                                    <details class="reglas" @if ($t->textoReglas() !== '') open @endif>
+                                        <summary><x-icon name="settings" size="15" /> Reglas opcionales · <span>{{ $t->textoReglas() }}</span></summary>
+                                        <div class="reglas-rejilla">
+                                            <label>Minutos de gracia <small>No cobra si sale antes</small>
+                                                <input type="number" name="gracia_minutos" min="0" max="240" value="{{ (int) ($t->gracia_minutos ?? 0) ?: '' }}" placeholder="0"></label>
+                                            <label>Tope por día ($) <small>Lo máximo cada 24 h</small>
+                                                <input type="number" name="tope_diario" min="0" step="1" value="{{ $t->tope_diario ? (int) $t->tope_diario : '' }}" placeholder="Sin tope"></label>
+                                            <label>Cupo máximo <small>Vehículos de este tipo a la vez</small>
+                                                <input type="number" name="cupo" min="1" max="9999" value="{{ $t->cupo ?? '' }}" placeholder="Sin límite"></label>
+                                            <fieldset class="noche">
+                                                <legend>Noche completa <small>Si pasa toda la noche dentro, se cobra un valor fijo</small></legend>
+                                                <label>Desde <input type="time" name="noche_desde" value="{{ $t->noche_desde }}"></label>
+                                                <label>Hasta <input type="time" name="noche_hasta" value="{{ $t->noche_hasta }}"></label>
+                                                <label>Valor ($) <input type="number" name="noche_valor" min="0" step="1" value="{{ $t->noche_valor ? (int) $t->noche_valor : '' }}" placeholder="Valor"></label>
+                                            </fieldset>
+                                        </div>
+                                    </details>
                                     <div class="tarifa-acciones">
                                         <button type="submit" class="btn btn-primary btn-sm"><x-icon name="check" size="16" /> Guardar</button>
                                         <button type="submit" formaction="{{ route('parqueadero.tipos.eliminar', $t) }}" formnovalidate class="btn btn-danger btn-sm btn-icon" aria-label="Eliminar {{ $t->nombre }}" title="Eliminar" onclick="return confirm('¿Eliminar el tipo {{ $t->nombre }}? Su historial se conserva.');"><x-icon name="trash" size="16" /></button>
@@ -299,6 +353,23 @@
                                     </select></div>
                                     <div class="control"><x-icon name="dollar" /><input type="number" name="tarifa_valor" min="0" step="1" placeholder="Valor" aria-label="Valor de la tarifa" required></div>
                                 </div>
+                                    <details class="reglas" >
+                                        <summary><x-icon name="settings" size="15" /> Reglas opcionales</summary>
+                                        <div class="reglas-rejilla">
+                                            <label>Minutos de gracia <small>No cobra si sale antes</small>
+                                                <input type="number" name="gracia_minutos" min="0" max="240" value="" placeholder="0"></label>
+                                            <label>Tope por día ($) <small>Lo máximo cada 24 h</small>
+                                                <input type="number" name="tope_diario" min="0" step="1" value="" placeholder="Sin tope"></label>
+                                            <label>Cupo máximo <small>Vehículos de este tipo a la vez</small>
+                                                <input type="number" name="cupo" min="1" max="9999" value="" placeholder="Sin límite"></label>
+                                            <fieldset class="noche">
+                                                <legend>Noche completa <small>Si pasa toda la noche dentro, se cobra un valor fijo</small></legend>
+                                                <label>Desde <input type="time" name="noche_desde" value=""></label>
+                                                <label>Hasta <input type="time" name="noche_hasta" value=""></label>
+                                                <label>Valor ($) <input type="number" name="noche_valor" min="0" step="1" value="" placeholder="Valor"></label>
+                                            </fieldset>
+                                        </div>
+                                    </details>
                                 <div class="tarifa-acciones"><button type="submit" class="btn btn-success btn-sm"><x-icon name="plus" size="16" /> Agregar tipo</button></div>
                             </form>
                         </div>
@@ -417,6 +488,15 @@
                     <div class="vista-cab">
                         <div><h2>Equipo</h2><p>Los operadores entran por el mismo login y solo registran ingresos y salidas: no ven tarifas, dashboard, historial ni lo recaudado, y no pueden anular ingresos.</p></div>
                     </div>
+                    <form method="POST" action="{{ route('parqueadero.equipo.ajustes') }}" class="tarifa-item" style="margin-bottom:14px">
+                        @csrf
+                        <label class="switch" style="display:flex; gap:12px; align-items:flex-start">
+                            <input type="checkbox" name="permite_descuento_operadores" value="1" @checked(auth()->user()->permite_descuento_operadores)>
+                            <span class="riel" style="flex:none"></span>
+                            <span><b>Los operadores pueden aplicar descuentos y cortesías</b><span class="ayuda" style="display:block; margin:2px 0 0">Siempre con motivo, y todo queda en el historial. Si lo dejas apagado, solo tú puedes hacerlo.</span></span>
+                        </label>
+                        <div class="tarifa-acciones"><button type="submit" class="btn btn-secondary btn-sm"><x-icon name="check" size="16" /> Guardar</button></div>
+                    </form>
                     <div class="rejilla-tarjetas">
                         @foreach ($operadores as $op)
                             <div class="tarifa-item">
@@ -498,7 +578,7 @@
                             <div class="historial-scroll">
                                 <table class="historial">
                                     <thead>
-                                        <tr><th>Placa</th><th>Entrada</th><th>Salida</th><th>Tiempo</th><th class="der">Cobrado</th></tr>
+                                        <tr><th>Placa</th><th>Entrada</th><th>Salida</th><th>Tiempo</th><th>Cobró</th><th>Pago</th><th class="der">Cobrado</th><th></th></tr>
                                     </thead>
                                     <tbody>
                                         @foreach ($salidas as $s)
@@ -507,7 +587,26 @@
                                                 <td class="num">{{ $s->entradaLocal()->format('h:i a') }}</td>
                                                 <td class="num">{{ $s->salidaLocal()->format('h:i a') }}</td>
                                                 <td>{{ ParqueaderoIngreso::textoDuracion($s->minutos) }}</td>
+                                                <td>{{ $s->cobrador?->name ?? 'Sin registro' }}</td>
+                                                <td>
+                                                    @if ($s->tarifa_tipo === 'mensualidad') Mensualidad
+                                                    @elseif ((float) $s->valor_cobrado == 0.0 && (float) $s->descuento > 0) Cortesía
+                                                    @else {{ ['efectivo' => 'Efectivo', 'transferencia' => 'Transferencia'][$s->metodo_pago] ?? 'Efectivo' }}
+                                                    @endif
+                                                    @if ((float) $s->descuento > 0)<br><small title="{{ $s->motivo_descuento }}">Desc. {{ $dinero($s->descuento) }}: {{ $s->motivo_descuento }}</small>@endif
+                                                </td>
                                                 <td class="der num"><b>{{ $dinero($s->valor_cobrado) }}</b></td>
+                                                <td class="der"><a href="{{ route('parqueadero.recibo', $s) }}" class="btn btn-secondary btn-sm" title="Volver a mostrar e imprimir el comprobante"><x-icon name="receipt" size="15" /> Recibo</a>
+                                                    @unless ($esOperador)
+                                                        @if ($s->salida->gt(now()->subDay()))
+                                                            <form method="POST" action="{{ route('parqueadero.reabrir', $s) }}" class="form-reabrir" style="display:inline">
+                                                                @csrf
+                                                                <input type="hidden" name="motivo">
+                                                                <button type="submit" class="btn btn-secondary btn-sm" title="Deshacer esta salida: el vehículo vuelve a quedar dentro">Deshacer</button>
+                                                            </form>
+                                                        @endif
+                                                    @endunless
+                                                </td>
                                             </tr>
                                         @endforeach
                                     </tbody>
@@ -517,6 +616,54 @@
                     </section>
                 </section>
             @endunless
+
+    {{-- ================= VENTANAS: SALIDA Y CORRECCIÓN DE ENTRADA ================= --}}
+    <div class="modal-sal" id="modalSalida" hidden role="dialog" aria-modal="true" aria-labelledby="msTitulo">
+        <form method="POST" id="formSalida" class="modal-caja">
+            @csrf
+            <h2 id="msTitulo">Registrar salida</h2>
+            <div class="ms-placa"><span id="msPlaca"></span><small id="msVehiculo"></small></div>
+            <div class="ms-fila"><span>Tiempo dentro</span><b id="msTiempo">—</b></div>
+            <div class="ms-fila"><span>Valor de la estadía</span><b id="msValor">—</b></div>
+            <div class="ms-notas" id="msNotas"></div>
+
+            @if ($puedeDescontar)
+                <div class="ms-desc" id="msDescBloque">
+                    <label>Descuento ($) <input type="number" name="descuento" id="msDesc" min="0" step="1" placeholder="0"></label>
+                    <label class="switch"><input type="checkbox" name="cortesia" value="1" id="msCortesia"><span class="riel"></span> Cortesía (no se cobra)</label>
+                    <label id="msMotivoWrap" hidden>Motivo del descuento <input type="text" name="motivo" id="msMotivo" maxlength="120" placeholder="Ej: validación del restaurante"></label>
+                </div>
+            @endif
+
+            <div class="ms-total"><span>Total a cobrar</span><b id="msTotal">—</b></div>
+            <div class="ms-pago" id="msPago" role="radiogroup" aria-label="Forma de pago">
+                <label><input type="radio" name="metodo_pago" value="efectivo" checked> <x-icon name="dollar" size="16" /> Efectivo</label>
+                <label><input type="radio" name="metodo_pago" value="transferencia"> <x-icon name="receipt" size="16" /> Transferencia</label>
+            </div>
+            <div class="ms-error" id="msError" role="alert" hidden></div>
+            <div class="ms-botones">
+                <button type="button" class="btn btn-secondary" data-cerrar-modal>Cancelar</button>
+                <button type="submit" class="btn btn-success" id="msConfirmar"><x-icon name="check" size="16" /> Cobrar y registrar salida</button>
+            </div>
+        </form>
+    </div>
+
+    @unless ($esOperador)
+        <div class="modal-sal" id="modalEntrada" hidden role="dialog" aria-modal="true" aria-labelledby="meTitulo">
+            <form method="POST" id="formEntrada" class="modal-caja">
+                @csrf
+                <h2 id="meTitulo">Corregir hora de entrada</h2>
+                <div class="ms-placa"><span id="mePlaca"></span></div>
+                <label>Hora real de entrada <input type="datetime-local" name="entrada" id="meEntrada" max="{{ now(ParqueaderoIngreso::ZONA)->format('Y-m-d\TH:i') }}" required></label>
+                <label>Motivo de la corrección <input type="text" name="motivo" maxlength="120" placeholder="Ej: se anotó 20 minutos tarde" required></label>
+                <div class="ayuda" style="margin:0">Queda guardado en el historial con tu nombre. El cobro se calcula con la hora nueva.</div>
+                <div class="ms-botones">
+                    <button type="button" class="btn btn-secondary" data-cerrar-modal>Cancelar</button>
+                    <button type="submit" class="btn btn-primary"><x-icon name="check" size="16" /> Guardar hora</button>
+                </div>
+            </form>
+        </div>
+    @endunless
 @endsection
 
 @include('configuracion._marca-estilos')
@@ -564,34 +711,120 @@
 const pesos = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
 const contenedor = document.getElementById('coches');
 
-// Mismas reglas que el servidor: mínimo 1 minuto; por hora, cada hora o fracción cuenta completa
-function calcular(minutos, tipo, valor) {
-    if (tipo === 'mensualidad') return 0;   // con mensualidad vigente no se cobra
-    const unidades = tipo === 'minuto' ? minutos : Math.ceil(minutos / 60);
-    return unidades * valor;
-}
-
 function textoDuracion(min) {
     const h = Math.floor(min / 60), m = min % 60;
     return ((h ? h + ' h ' : '') + (m || !h ? m + ' min' : '')).trim();
 }
 
-function actualizarCoches() {
+// El tiempo se cuenta aquí; lo que vale la salida lo calcula siempre el servidor (reglas de gracia, tope y noche)
+function actualizarTiempos() {
     if (!contenedor) return;
     contenedor.querySelectorAll('.coche').forEach(c => {
         const minutos = Math.max(1, Math.ceil((Date.now() - Number(c.dataset.entrada)) / 60000));
         c.querySelector('.tiempo').textContent = textoDuracion(minutos);
-        c.querySelector('.monto').textContent = pesos.format(calcular(minutos, c.dataset.tipo, parseFloat(c.dataset.valor)));
     });
 }
-actualizarCoches();
-setInterval(actualizarCoches, 15000);
+async function actualizarValores() {
+    if (!contenedor) return;
+    try {
+        const r = await fetch(@json(route('parqueadero.cobros')), { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+        if (!r.ok) return;
+        const valores = await r.json();
+        contenedor.querySelectorAll('.coche').forEach(c => {
+            if (valores[c.dataset.id] !== undefined) c.querySelector('.monto').textContent = pesos.format(valores[c.dataset.id]);
+        });
+    } catch (e) { /* sin conexión: queda el último valor */ }
+}
+actualizarTiempos();
+setInterval(actualizarTiempos, 15000);
+setInterval(actualizarValores, 30000);
 
-// Confirmar la salida mostrando el valor que se va a cobrar
-document.querySelectorAll('.form-salida').forEach(f => f.addEventListener('submit', e => {
-    actualizarCoches();
-    const c = f.closest('.coche');
-    if (!confirm(`Registrar la salida de ${f.dataset.placa}?\nTiempo: ${c.querySelector('.tiempo').textContent}\nTotal a cobrar: ${c.querySelector('.monto').textContent}`)) e.preventDefault();
+// Buscador de placa entre los vehículos dentro
+const buscar = document.getElementById('buscarPlaca');
+if (buscar) buscar.addEventListener('input', () => {
+    const q = buscar.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    let visibles = 0;
+    contenedor.querySelectorAll('.coche').forEach(c => {
+        const coincide = !q || c.dataset.placa.includes(q);
+        c.hidden = !coincide;
+        if (coincide) visibles++;
+    });
+    document.getElementById('sinResultados').hidden = visibles > 0;
+});
+
+// ---------- Ventanas ----------
+function abrirModal(m) { m.hidden = false; document.body.style.overflow = 'hidden'; }
+function cerrarModal(m) { m.hidden = true; document.body.style.overflow = ''; }
+document.querySelectorAll('.modal-sal').forEach(m => {
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-cerrar-modal]')) cerrarModal(m); });
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-sal').forEach(cerrarModal); });
+
+// Salida: muestra lo que se va a cobrar, deja aplicar descuento y elegir la forma de pago
+const ms = document.getElementById('modalSalida');
+const formSalida = document.getElementById('formSalida');
+let valorSalida = 0;
+
+function recalcularSalida() {
+    const cortesia = document.getElementById('msCortesia')?.checked;
+    const descIn = document.getElementById('msDesc');
+    let desc = cortesia ? valorSalida : Math.max(0, parseFloat(descIn?.value || '0') || 0);
+    if (descIn) descIn.disabled = !!cortesia;
+    if (desc > valorSalida) desc = valorSalida;
+    const total = Math.max(0, valorSalida - desc);
+    document.getElementById('msTotal').textContent = pesos.format(total);
+    document.getElementById('msPago').hidden = total <= 0;
+    const hayDescuento = desc > 0;
+    const motivoWrap = document.getElementById('msMotivoWrap');
+    if (motivoWrap) { motivoWrap.hidden = !hayDescuento; document.getElementById('msMotivo').required = hayDescuento; }
+}
+
+document.querySelectorAll('.btn-salida').forEach(b => b.addEventListener('click', async () => {
+    const c = b.closest('.coche');
+    formSalida.action = b.dataset.accion;
+    formSalida.reset();
+    document.getElementById('msError').hidden = true;
+    document.getElementById('msPlaca').textContent = c.dataset.placa;
+    document.getElementById('msVehiculo').textContent = '';
+    ['msTiempo', 'msValor', 'msTotal'].forEach(id => document.getElementById(id).textContent = '…');
+    document.getElementById('msNotas').textContent = '';
+    document.getElementById('msConfirmar').disabled = true;
+    abrirModal(ms);
+    try {
+        const r = await fetch(b.dataset.cobro, { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+        if (!r.ok) throw new Error();
+        const d = await r.json();
+        valorSalida = d.valor;
+        document.getElementById('msVehiculo').textContent = d.vehiculo;
+        document.getElementById('msTiempo').textContent = d.duracion;
+        document.getElementById('msValor').textContent = pesos.format(d.valor);
+        document.getElementById('msNotas').textContent = d.notas.join(' · ');
+        const bloque = document.getElementById('msDescBloque');
+        if (bloque) bloque.hidden = d.mensualidad || d.valor <= 0;
+        recalcularSalida();
+        document.getElementById('msConfirmar').disabled = false;
+    } catch (e) {
+        const er = document.getElementById('msError');
+        er.textContent = 'No se pudo calcular el cobro. Revisa la conexión e inténtalo de nuevo.'; er.hidden = false;
+    }
+}));
+['msDesc', 'msCortesia'].forEach(id => document.getElementById(id)?.addEventListener('input', recalcularSalida));
+formSalida.addEventListener('submit', () => { document.getElementById('msConfirmar').disabled = true; });
+
+document.querySelectorAll('.form-reabrir').forEach(f => f.addEventListener('submit', e => {
+    const motivo = prompt('¿Por qué se deshace esta salida? (queda en el historial)');
+    if (!motivo || !motivo.trim()) { e.preventDefault(); return; }
+    f.querySelector('[name=motivo]').value = motivo.trim();
+}));
+
+// Corregir la hora de entrada (solo dueño)
+const me = document.getElementById('modalEntrada');
+document.querySelectorAll('.btn-corregir').forEach(b => b.addEventListener('click', () => {
+    const c = b.closest('.coche');
+    document.getElementById('formEntrada').action = b.dataset.accion;
+    document.getElementById('mePlaca').textContent = c.dataset.placa;
+    document.getElementById('meEntrada').value = b.dataset.entrada;
+    abrirModal(me);
 }));
 </script>
 @endpush

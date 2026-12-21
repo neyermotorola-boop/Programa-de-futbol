@@ -10,14 +10,14 @@ class TipoVehiculo extends Model
 {
     protected $table = 'parqueadero_tipos';
 
-    protected $fillable = ['user_id', 'nombre', 'tarifa_tipo', 'tarifa_valor', 'orden'];
+    protected $fillable = ['user_id', 'nombre', 'tarifa_tipo', 'tarifa_valor', 'orden', 'gracia_minutos', 'tope_diario', 'noche_desde', 'noche_hasta', 'noche_valor', 'cupo'];
 
     /** Tipos con los que arranca cada parqueadero nuevo; luego el cliente los edita o agrega más. */
     public const INICIALES = ['Carro', 'Moto', 'Cicla'];
 
     protected function casts(): array
     {
-        return ['tarifa_valor' => 'float'];
+        return ['tarifa_valor' => 'float', 'tope_diario' => 'float', 'noche_valor' => 'float', 'gracia_minutos' => 'integer', 'cupo' => 'integer'];
     }
 
     public function usuario(): BelongsTo
@@ -53,6 +53,19 @@ class TipoVehiculo extends Model
             str_contains($n, 'cicla'), str_contains($n, 'bici') => 'bike',
             default => 'car',
         };
+    }
+
+    /** Reglas extra de la tarifa, en una frase corta; vacío si no tiene ninguna. */
+    public function textoReglas(): string
+    {
+        $dinero = fn ($v) => '$ ' . number_format((float) $v, 0, ',', '.');
+
+        return implode(' · ', array_filter([
+            $this->gracia_minutos > 0 ? "{$this->gracia_minutos} min de gracia" : null,
+            $this->tope_diario > 0 ? 'tope ' . $dinero($this->tope_diario) . ' por día' : null,
+            $this->noche_valor > 0 && $this->noche_desde && $this->noche_hasta ? 'noche ' . $dinero($this->noche_valor) . " ({$this->noche_desde} a {$this->noche_hasta})" : null,
+            $this->cupo ? "cupo {$this->cupo}" : null,
+        ]));
     }
 
     public function textoTarifa(): string

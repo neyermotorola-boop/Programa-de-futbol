@@ -94,8 +94,8 @@ class ParqueaderoDashboardController extends DashboardController
         }
 
         // ---- Hoja 4: detalle de cada salida ----
-        $detalle = $this->hoja($writer, 'Detalle', [14, 16, 20, 20, 14, 18, 14, 24]);
-        $columnas = ['Placa', 'Tipo', 'Entrada', 'Salida', 'Tiempo', 'Tarifa', 'Cobrado', 'Cobró'];
+        $detalle = $this->hoja($writer, 'Detalle', [14, 16, 20, 20, 14, 18, 14, 14, 16, 24]);
+        $columnas = ['Placa', 'Tipo', 'Entrada', 'Salida', 'Tiempo', 'Tarifa', 'Cobrado', 'Descuento', 'Forma de pago', 'Cobró'];
         $writer->addRow($fila($columnas, $cabecera));
         $n = 0;
         foreach ($d['salidas']->sortBy('salida') as $s) {
@@ -107,8 +107,10 @@ class ParqueaderoDashboardController extends DashboardController
                 ParqueaderoIngreso::textoDuracion($s->minutos),
                 '$' . number_format($s->tarifa_valor, 0, ',', '.') . ' por ' . ($s->tarifa_tipo === 'minuto' ? 'minuto' : 'hora'),
                 (float) $s->valor_cobrado,
+                (float) $s->descuento,
+                $s->metodo_pago ? ucfirst($s->metodo_pago) : '—',
                 $s->cobrador?->name ?? 'Sin registro',
-            ], [6 => $dinero]));
+            ], [6 => $dinero, 7 => $dinero]));
             $n++;
         }
         $detalle->setAutoFilter(new AutoFilter(0, 1, count($columnas) - 1, max(2, $n + 1)));
