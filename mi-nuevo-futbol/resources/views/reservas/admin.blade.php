@@ -31,6 +31,8 @@
     .buscador input:focus { outline: none; box-shadow: none; }
     .resultado-busqueda { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
     .cita.cancelada { opacity: 0.62; }
+    .cita.no-asistio { opacity: 0.8; }
+    .cita.no-asistio .cita-estado { color: var(--error); }
     .cita.cancelada .cita-estado { color: var(--error); }
     .cita-dur a { color: inherit; text-decoration: underline; }
     .cita-radicado { margin-top: 4px; font-size: 11px; letter-spacing: 0.4px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -208,10 +210,11 @@
                 @php
                     $confirmada = $reserva->estado === 'confirmada';
                     $cancelada = $reserva->estado === 'cancelada';
+                    $noAsistio = $reserva->no_asistio && $confirmada;
                     $inicio = \Carbon\Carbon::parse($reserva->hora_inicio);
                     $fin = \Carbon\Carbon::parse($reserva->hora_fin);
                 @endphp
-                <article class="cita {{ $confirmada ? 'confirmada' : '' }} {{ $cancelada ? 'cancelada' : '' }}">
+                <article class="cita {{ $confirmada && ! $noAsistio ? 'confirmada' : '' }} {{ $cancelada ? 'cancelada' : '' }} {{ $noAsistio ? 'no-asistio' : '' }}">
                     <div class="cita-fila">
                         <div class="cita-hora">
                             <span class="hh">{{ $inicio->format('g:i') }}</span>
@@ -219,7 +222,7 @@
                             <span class="hasta">hasta<br>{{ $fin->format('g:i A') }}</span>
                         </div>
                         <div class="cita-cuerpo">
-                            <span class="cita-estado">{{ $cancelada ? 'Cancelada' : ($confirmada ? 'Confirmada' : 'Pendiente') }}</span>
+                            <span class="cita-estado">{{ $cancelada ? 'Cancelada' : ($noAsistio ? 'No asistió' : ($confirmada ? 'Confirmada' : 'Pendiente')) }}</span>
                             <div class="cita-nombre" title="{{ $reserva->nombre_cliente }}">{{ $reserva->nombre_cliente }}</div>
                             <div class="cita-servicio">{{ $esSalon ? $reserva->nombreServicios() : $reserva->cancha->nombre }}</div>
                             <div class="cita-dur">@if ($busqueda !== '')<a href="{{ route('reservas.admin', ['fecha' => $reserva->fecha->format('Y-m-d')]) }}">{{ $reserva->fecha->locale('es')->translatedFormat('D j M Y') }}</a> · @endif{{ $duracion($reserva->hora_inicio, $reserva->hora_fin) }}</div>
@@ -243,13 +246,21 @@
                     <div class="cita-acciones">
                         @if ($cancelada)
                             <span class="cita-ok" style="color:var(--error)"><x-icon name="x" size="18" /> Reserva cancelada</span>
+                        @elseif ($noAsistio)
+                            <span class="cita-ok" style="color:var(--error)"><x-icon name="x-circle" size="18" /> El cliente no asistió</span>
                         @elseif ($confirmada)
-                            <span class="cita-ok"><x-icon name="check-circle" size="18" /> Cita confirmada</span>
+                            <span class="cita-ok"><x-icon name="check-circle" size="18" /> {{ $esSalon ? 'Cita confirmada' : ($reserva->yaEmpezo() ? 'Asistió' : 'Reserva confirmada') }}</span>
                         @else
                             <form method="POST" action="{{ route('reservas.confirmar', $reserva) }}" class="principal">
                                 @csrf
                                 <button type="submit" class="btn btn-success"><x-icon name="check" size="16" /> Confirmar cita</button>
                             </form>
+                        @endif
+                        @if (! $esSalon && ($noAsistio || ($confirmada && $reserva->yaEmpezo())))
+                        <form method="POST" action="{{ route('reservas.asistencia', $reserva) }}" @unless ($noAsistio) onsubmit="return confirm('¿Marcar que {{ e($reserva->nombre_cliente) }} no asistió a esta reserva? No se contará en tus ingresos.');" @endunless>
+                            @csrf
+                            <button type="submit" class="btn btn-suave" title="{{ $noAsistio ? 'Quitar la marca: sí asistió' : 'El cliente no llegó a su reserva' }}"><x-icon name="{{ $noAsistio ? 'check' : 'x-circle' }}" size="16" /> {{ $noAsistio ? 'Sí asistió' : 'No asistió' }}</button>
+                        </form>
                         @endif
                         @unless ($cancelada)
                         <form method="POST" action="{{ route('reservas.cancelar', $reserva) }}" onsubmit="return confirm('¿Seguro que quieres cancelar esta reserva? El horario quedará libre de nuevo.');">

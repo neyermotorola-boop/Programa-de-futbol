@@ -23,8 +23,8 @@ class ReservaController extends Controller
     {
         $negocio = User::where('slug', $slug)->firstOrFail();
 
-        // Un parqueadero no recibe reservas: no tiene página pública
-        abort_if($negocio->esParqueadero(), 404);
+        // Solo los negocios de reservas tienen página pública (no un parqueadero, un operador ni el super admin)
+        abort_unless($this->recibeReservas($negocio), 404);
 
         if (! $negocio->activo) {
             return response()->view('reservas.inactivo', ['negocio' => $negocio], 503);
@@ -127,11 +127,19 @@ class ReservaController extends Controller
             : $this->storeCanchas($negocio, $slug, $request);
     }
 
+    /** Canchas o salón: los únicos negocios que reciben reservas del público. */
+    private function recibeReservas(User $negocio): bool
+    {
+        return in_array($negocio->tipo_negocio, ['canchas', 'salon'], true)
+            && ! $negocio->es_superadmin
+            && ! $negocio->esOperador();
+    }
+
     /** Negocio de una ruta pública; si el super admin lo desactivó, la ruta deja de existir para el público. */
     private function negocioActivo(string $slug): User
     {
         $negocio = User::where('slug', $slug)->firstOrFail();
-        abort_unless($negocio->activo, 404);
+        abort_unless($this->recibeReservas($negocio) && $negocio->activo, 404);
 
         return $negocio;
     }
@@ -499,6 +507,35 @@ class ReservaController extends Controller
         return redirect()
             ->route('reservas.admin', ['fecha' => $reserva->fecha->format('Y-m-d')])
             ->with('exito', "Reserva de {$reserva->nombre_cliente} cancelada. El horario quedó libre de nuevo.");
+    }
+
+    /**
+     * (Canchas) Marca que el cliente no asistió, o lo deshace. Por defecto toda reserva confirmada cuenta como
+     * asistida; solo se puede marcar la falta cuando la hora de la reserva ya empezó, y no suma a los ingresos.
+     */
+    public function asistencia(Reserva $reserva)
+    {
+        abort_unless($reserva->user_id === Auth::id(), 403);
+        abort_if(Auth::user()->tipo_negocio === 'salon', 404);
+
+        $volver = redirect()->route('reservas.admin', ['fecha' => $reserva->fecha->format('Y-m-d')]);
+
+        if ($reserva->no_asistio) {
+            $reserva->update(['no_asistio' => false]);
+
+            return $volver->with('exito', "{$reserva->nombre_cliente}: se quitó la marca de no asistió.");
+        }
+
+        if ($reserva->estado !== 'confirmada') {
+            return $volver->withErrors(['reserva' => 'Solo se puede marcar la falta de una reserva confirmada.']);
+        }
+        if (! $reserva->yaEmpezo()) {
+            return $volver->withErrors(['reserva' => 'Esa reserva todavía no ha empezado: solo puedes marcar que no asistió cuando llegue su hora.']);
+        }
+
+        $reserva->update(['no_asistio' => true]);
+
+        return $volver->with('exito', "Reserva de {$reserva->nombre_cliente} marcada como no asistió.");
     }
 
     public function semana(Request $request)

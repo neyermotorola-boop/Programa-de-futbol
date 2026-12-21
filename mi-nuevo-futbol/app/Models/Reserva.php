@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Mail\ConfirmacionReserva;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -28,13 +29,21 @@ class Reserva extends Model
         'hora_fin',
         'duracion_horas',
         'estado',
+        'no_asistio',
         'margen_minutos',
     ];
 
     protected $casts = [
         'fecha' => 'date',
         'precio' => 'decimal:2',
+        'no_asistio' => 'boolean',
     ];
+
+    /** ¿Ya llegó la hora de inicio de esta reserva? (en la zona horaria del negocio) */
+    public function yaEmpezo(): bool
+    {
+        return Carbon::parse($this->fecha->format('Y-m-d') . ' ' . $this->hora_inicio, config('canchas.zona', 'America/Bogota'))->lte(User::ahora());
+    }
 
     /**
      * La cancha (o profesional/estación, en un salón) reservada.

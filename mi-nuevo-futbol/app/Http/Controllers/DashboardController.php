@@ -73,6 +73,7 @@ class DashboardController extends Controller
         $writer->addRow($fila(['Citas totales', $d['total']]));
         $writer->addRow($fila(['Citas confirmadas', $d['conf']]));
         $writer->addRow($fila(['Citas pendientes', $d['pend']]));
+        $writer->addRow($fila(['Clientes que no asistieron (incluidos en confirmadas, sin ingreso)', $d['noAsistio']]));
         $writer->addRow($fila(['Citas rechazadas (canceladas)', $d['rech']]));
         $writer->addRow(Row::fromValuesWithStyles(['Tasa de confirmación', $d['tasa']], [1 => $porcentajeEntero]));
         $writer->addRow(Row::fromValuesWithStyles(['Ingresos confirmados', $d['ingresos']], [1 => $dineroNegrita]));
@@ -182,12 +183,14 @@ class DashboardController extends Controller
         $rech = $reservas->where('estado', 'cancelada');
         $total = $reservas->count();
 
-        $ingresos = (float) $conf->sum('precio');
+        // Quien no asistió sigue contando como cita confirmada, pero no deja ingreso
+        $asistieron = $conf->where('no_asistio', false);
+        $ingresos = (float) $asistieron->sum('precio');
 
         // Período anterior de la misma duración, para saber si el negocio va mejor o peor
         $hastaPrevio = $desde->copy()->subDay();
         $desdePrevio = $hastaPrevio->copy()->subDays($dias - 1);
-        $ingresosPrevio = (float) $this->citas($negocio->id, $desdePrevio, $hastaPrevio)->where('estado', 'confirmada')->sum('precio');
+        $ingresosPrevio = (float) $this->citas($negocio->id, $desdePrevio, $hastaPrevio)->where('estado', 'confirmada')->where('no_asistio', false)->sum('precio');
 
         // Por servicio (salón) o por cancha (canchas): cuánto dejó cada uno
         // En un salón una cita puede combinar varios servicios: cada uno cuenta con su propio precio
@@ -209,6 +212,7 @@ class DashboardController extends Controller
             'reservas' => $reservas,
             'total' => $total,
             'conf' => $conf->count(),
+            'noAsistio' => $conf->where('no_asistio', true)->count(),
             'pend' => $pend->count(),
             'rech' => $rech->count(),
             'tasa' => $total ? (int) round($conf->count() / $total * 100) : 0,
@@ -216,7 +220,7 @@ class DashboardController extends Controller
             'ingresosPend' => (float) $pend->sum('precio'),
             'ingresosPrevio' => $ingresosPrevio,
             'variacion' => $ingresosPrevio > 0 ? round(($ingresos - $ingresosPrevio) / $ingresosPrevio * 100) : null,
-            'ticket' => $conf->count() ? $ingresos / $conf->count() : 0,
+            'ticket' => $asistieron->count() ? $ingresos / $asistieron->count() : 0,
             'sinPrecio' => $conf->whereNull('precio')->count(),
             'servicios' => $servicios,
             'profesionales' => $profesionales,
@@ -294,6 +298,7 @@ class DashboardController extends Controller
     {
         return $reservas->groupBy($clave)->map(function ($grupo, $nombre) {
             $conf = $grupo->where('estado', 'confirmada');
+            $asistieron = $conf->where('no_asistio', false);
 
             return [
                 'nombre' => $nombre,
@@ -301,8 +306,8 @@ class DashboardController extends Controller
                 'conf' => $conf->count(),
                 'pend' => $grupo->where('estado', 'pendiente')->count(),
                 'rech' => $grupo->where('estado', 'cancelada')->count(),
-                'ingresos' => (float) $conf->sum('precio'),
-                'promedio' => $conf->count() ? (float) $conf->sum('precio') / $conf->count() : 0,
+                'ingresos' => (float) $asistieron->sum('precio'),
+                'promedio' => $asistieron->count() ? (float) $asistieron->sum('precio') / $asistieron->count() : 0,
             ];
         })->values();
     }

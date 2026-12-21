@@ -101,7 +101,7 @@
                 <div class="tile ok">
                     <div class="arriba"><span class="nombre">Confirmadas</span><span class="ico"><x-icon name="check-circle" size="18" /></span></div>
                     <div class="valor">{{ $conf }}</div>
-                    <div class="nota">{{ $tasa }}% del total</div>
+                    <div class="nota">{{ $tasa }}% del total{{ $noAsistio ? ' · ' . $noAsistio . ($noAsistio > 1 ? ' no asistieron' : ' no asistió') : '' }}</div>
                 </div>
                 <div class="tile espera">
                     <div class="arriba"><span class="nombre">Pendientes</span><span class="ico"><x-icon name="hourglass" size="18" /></span></div>
