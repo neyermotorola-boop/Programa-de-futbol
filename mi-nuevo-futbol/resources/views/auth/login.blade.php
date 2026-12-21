@@ -545,6 +545,7 @@
 
             <form method="POST" action="{{ route('login.intentar') }}" id="form-login">
                 @csrf
+                <input type="hidden" name="tipo" value="{{ $tipo }}">
                 <div class="campo">
                     <label for="email">Correo electrónico</label>
                     <div class="control">

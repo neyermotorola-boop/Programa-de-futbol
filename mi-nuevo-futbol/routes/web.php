@@ -39,7 +39,7 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
     // -------------------------------------------------------
     // Parqueadero: ingreso de placas, salida con cobro y tarifa
     // -------------------------------------------------------
-    Route::prefix('parqueadero')->name('parqueadero.')->controller(ParqueaderoController::class)->group(function () {
+    Route::prefix('parqueadero')->name('parqueadero.')->middleware('solo.parqueadero')->controller(ParqueaderoController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/ingreso', 'ingresar')->name('ingresar');
         Route::post('/marca', [ConfiguracionController::class, 'marca'])->name('marca');
@@ -67,6 +67,7 @@ Route::middleware(['auth', 'cuenta.activa'])->group(function () {
     Route::post('/admin/reservas', [ReservaController::class, 'crear'])->name('reservas.crear');
     Route::post('/admin/reservas/{reserva}/confirmar', [ReservaController::class, 'confirmar'])->name('reservas.confirmar');
     Route::post('/admin/reservas/{reserva}/cancelar', [ReservaController::class, 'cancelar'])->name('reservas.cancelar');
+    Route::post('/admin/reservas/{reserva}/asistencia', [ReservaController::class, 'asistencia'])->name('reservas.asistencia');
 
     // -------------------------------------------------------
     // Configuración del negocio: marca, horario, canchas/profesionales y servicios

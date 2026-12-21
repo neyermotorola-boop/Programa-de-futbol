@@ -43,6 +43,21 @@ class AuthController extends Controller
                 ->onlyInput('email');
         }
 
+        // Cada negocio entra por su propia puerta: una cuenta de canchas no inicia sesión en la de
+        // parqueadero (ni al revés). Se le dice por dónde debe entrar, sin abrirle sesión.
+        $portal = $request->input('tipo');
+        if ($usuario && in_array($portal, ['canchas', 'salon', 'parqueadero'], true)
+            && ! $usuario->es_superadmin && $usuario->tipo_negocio !== $portal
+            && Hash::check($credenciales['password'], $usuario->password)) {
+            $nombres = ['canchas' => 'canchas', 'salon' => 'salón de belleza', 'parqueadero' => 'parqueadero'];
+            $suyo = $usuario->tipo_negocio;
+
+            return redirect()
+                ->route('login', ['tipo' => $suyo])
+                ->withErrors(['email' => 'Esta cuenta es de ' . ($nombres[$suyo] ?? 'otro tipo de negocio') . ', no de ' . $nombres[$portal] . '. Entra por aquí con tu correo y contraseña.'])
+                ->withInput($request->only('email'));
+        }
+
         if (Auth::attempt($credenciales, $request->boolean('recordar'))) {
             $request->session()->regenerate();
 
