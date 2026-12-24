@@ -1,5 +1,6 @@
 @push('styles')
 <style>
+    .grid-2c { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
     .grid-2 { gap: 12px; }
     /* ----- Marca ----- */
@@ -37,6 +38,6 @@
     .vp-boton { padding: 11px; border-radius: 10px; background: var(--vp-acento); color: var(--vp-texto); font-weight: 700; font-size: 13px; }
     .vp-etiqueta { text-align: center; font-size: 12px; color: #a9b5ad; padding: 9px; border-top: 1px solid rgba(242,242,233,0.1); }
     @media (max-width: 1024px) { .marca-grid { grid-template-columns: 1fr; } }
-    @media (max-width: 720px) { .grid-3 { grid-template-columns: 1fr; gap: 0; } .colores { grid-template-columns: 1fr; } }
+    @media (max-width: 720px) { .grid-3, .grid-2c { grid-template-columns: 1fr; gap: 0; } .colores { grid-template-columns: 1fr; } }
 </style>
 @endpush

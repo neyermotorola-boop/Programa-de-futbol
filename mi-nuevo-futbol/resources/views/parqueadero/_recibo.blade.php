@@ -1,7 +1,13 @@
 {{-- Comprobante de ingreso o de salida (tarjeta emergente). Recibe $recibo (datos guardados en la sesión; con 'es_ingreso' es el ticket de entrada) y $negocio. --}}
 @php
     $esIngreso = ! empty($recibo['es_ingreso']);
-    $datosImpresion = $recibo + ['negocio' => $negocio->name, 'es_ingreso' => $esIngreso];
+    $datosImpresion = $recibo + [
+        'negocio' => $negocio->name,
+        'nit' => trim((string) $negocio->nit),
+        'direccion' => trim((string) $negocio->direccion),
+        'telefono' => trim((string) $negocio->telefono_contacto),
+        'es_ingreso' => $esIngreso,
+    ];
     if (! $esIngreso) {
         $datosImpresion['total'] = '$ ' . number_format($recibo['valor'], 0, ',', '.');
     }
@@ -30,6 +36,7 @@
     .rec-overlay.visible .escalon { animation: recSube 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; animation-delay: calc(var(--n) * 80ms + 300ms); }
     @keyframes recSube { to { opacity: 1; transform: none; } }
 
+    .rec-contacto { margin: -10px 0 16px; font-size: 12.5px; color: var(--muted); }
     .rec-negocio { font-size: 11.5px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); margin-bottom: 16px; }
 
     /* Sello de verificación que se dibuja solo */
@@ -102,6 +109,9 @@
 <div class="rec-overlay" id="recOverlay" role="dialog" aria-modal="true" aria-labelledby="recTitulo">
     <div class="rec-card">
         <div class="rec-negocio escalon" style="--n:0">{{ $negocio->name }}</div>
+        @if (filled($negocio->nit) || filled($negocio->direccion) || filled($negocio->telefono_contacto))
+            <div class="rec-contacto escalon" style="--n:0">{{ collect([filled($negocio->nit) ? 'NIT ' . trim($negocio->nit) : null, trim((string) $negocio->direccion), filled($negocio->telefono_contacto) ? 'Tel. ' . trim($negocio->telefono_contacto) : null])->filter()->implode(' · ') }}</div>
+        @endif
 
         <div class="rec-sello" aria-hidden="true">
             <svg viewBox="0 0 92 92"><circle class="disco" cx="46" cy="46" r="42"/><path class="tilde" d="M28 47 L41 60 L65 34"/></svg>
@@ -216,6 +226,9 @@
     // Contenido del ticket, el mismo para los dos modos de impresión: [texto, estilo]; null = línea separadora
     const lineas = [
         [datos.negocio, 'fuerte'],
+        ...(datos.nit ? [['NIT ' + datos.nit]] : []),
+        ...(datos.direccion ? [[datos.direccion]] : []),
+        ...(datos.telefono ? [['Tel. ' + datos.telefono]] : []),
         [datos.es_ingreso ? 'TICKET DE INGRESO' : 'COMPROBANTE DE SALIDA'],
         null,
         ['Placa'],

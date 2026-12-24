@@ -211,4 +211,18 @@ class ParqueaderoMejorasTest extends TestCase
         $this->sale($i, ['metodo_pago' => 'transferencia']);
         $this->actingAs($this->dueno)->get('/parqueadero/dashboard/excel')->assertOk();
     }
+
+    public function test_nit_direccion_y_telefono_de_la_marca_salen_en_el_ticket(): void
+    {
+        $this->actingAs($this->dueno)->post('/parqueadero/marca', [
+            'name' => 'Parq', 'nit' => '900.123.456-7', 'direccion' => 'Calle 10 # 5-20', 'telefono_contacto' => '3001234567',
+            'color_primario' => '#1F4E8C', 'color_acento' => '#FFC247',
+        ])->assertRedirect();
+        $this->assertSame('900.123.456-7', $this->dueno->fresh()->nit);
+
+        $this->entra();
+        $this->actingAs($this->dueno)->get('/parqueadero')->assertOk()
+            ->assertSee('NIT 900.123.456-7', false)->assertSee('Calle 10 # 5-20', false)->assertSee('Tel. 3001234567', false);
+        $this->actingAs($this->dueno)->get('/parqueadero#marca')->assertSee('name="nit"', false);
+    }
 }

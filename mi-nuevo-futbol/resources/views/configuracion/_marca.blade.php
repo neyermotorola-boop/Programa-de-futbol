@@ -40,10 +40,15 @@
                         <div class="control"><x-icon name="shield" /><input type="text" id="razon_social" name="razon_social" value="{{ old('razon_social', $negocio->razon_social) }}" placeholder="Ej: Inversiones Golazo S.A.S." maxlength="150"></div>
                     </div>
                 </div>
-                <div class="grid-3">
+                <div class="grid-2c">
                     <div class="campo">
                         <label for="eslogan">Eslogan</label>
                         <div class="control"><x-icon name="sparkles" /><input type="text" id="eslogan" name="eslogan" value="{{ old('eslogan', $negocio->eslogan) }}" placeholder="Ej: La mejor cancha del barrio" maxlength="150"></div>
+                    </div>
+                    <div class="campo">
+                        <label for="nit">NIT</label>
+                        <div class="control"><x-icon name="receipt" /><input type="text" id="nit" name="nit" value="{{ old('nit', $negocio->nit) }}" placeholder="Ej: 900.123.456-7" maxlength="30"></div>
+                        @if ($negocio->esParqueadero())<div class="ayuda">Sale en el ticket y en el comprobante de salida.</div>@endif
                     </div>
                     <div class="campo">
                         <label for="telefono_contacto">Teléfono de contacto</label>

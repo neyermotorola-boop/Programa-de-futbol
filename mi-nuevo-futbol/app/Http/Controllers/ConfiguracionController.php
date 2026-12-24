@@ -71,6 +71,7 @@ class ConfiguracionController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'razon_social' => ['nullable', 'string', 'max:150'],
+            'nit' => ['nullable', 'string', 'max:30'],
             'eslogan' => ['nullable', 'string', 'max:150'],
             'telefono_contacto' => ['nullable', 'string', 'max:30'],
             'direccion' => ['nullable', 'string', 'max:200'],

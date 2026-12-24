@@ -39,6 +39,7 @@ class User extends Authenticatable
         'anticipacion_minutos',
         'logo_path',
         'razon_social',
+        'nit',
         'eslogan',
         'telefono_contacto',
         'direccion',
