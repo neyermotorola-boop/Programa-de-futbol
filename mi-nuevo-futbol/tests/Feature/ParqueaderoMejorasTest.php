@@ -222,7 +222,8 @@ class ParqueaderoMejorasTest extends TestCase
 
         $this->entra();
         $this->actingAs($this->dueno)->get('/parqueadero')->assertOk()
-            ->assertSee('NIT 900.123.456-7', false)->assertSee('Calle 10 # 5-20', false)->assertSee('Tel. 3001234567', false);
+            ->assertSee('NIT 900.123.456-7', false)->assertSee('Calle 10 # 5-20', false)->assertSee('Tel. 3001234567', false)
+            ->assertSee('"nit":"900.123.456-7"', false)->assertSee('"direccion":"Calle 10 # 5-20"', false)->assertSee('"telefono":"3001234567"', false);
         $this->actingAs($this->dueno)->get('/parqueadero#marca')->assertSee('name="nit"', false);
     }
 }

@@ -158,7 +158,7 @@
         document.removeEventListener('keydown', teclas);
         overlay.classList.add('saliendo');
         document.body.style.overflow = '';
-        setTimeout(() => { overlay.remove(); previo?.focus?.({ preventScroll: true }); }, sinMovimiento ? 0 : 320);
+        setTimeout(() => { overlay.remove(); if (previo && previo.focus) previo.focus({ preventScroll: true }); }, sinMovimiento ? 0 : 320);
     }
     function teclas(e) {
         if (e.key === 'Escape') salir();
@@ -235,7 +235,7 @@
         const archivo = new File([blob], nombre, { type: 'image/png' });
         try {
             // En el celular abre el menú de compartir/guardar (galería, WhatsApp...)
-            if (navigator.canShare?.({ files: [archivo] })) { await navigator.share({ files: [archivo], title: 'Mi reserva' }); return; }
+            if (navigator.canShare && navigator.canShare({ files: [archivo] })) { await navigator.share({ files: [archivo], title: 'Mi reserva' }); return; }
         } catch (err) { if (err.name === 'AbortError') return; }
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);

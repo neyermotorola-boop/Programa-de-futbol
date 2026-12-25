@@ -6,7 +6,7 @@
     <title>@yield('title') — CanchaYa</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <script>
         // Aplica el tema guardado antes de pintar, para que no haya parpadeo.
         // Sin elección guardada = automático (sigue el tema del dispositivo).
@@ -279,7 +279,7 @@
                 display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0;
                 height: calc(var(--alto-barra-movil) + env(safe-area-inset-bottom, 0px));
                 padding: 6px 6px env(safe-area-inset-bottom, 0px);
-                background: color-mix(in srgb, var(--fondo) 95%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+                background: color-mix(in srgb, var(--fondo) 95%, transparent); 
                 border-top: 1px solid var(--borde-fuerte);
             }
             .menu form { display: contents; }
@@ -340,5 +340,6 @@
     })();
     </script>
     @stack('scripts')
+    <script src="{{ asset('js/compat.js') }}?v={{ filemtime(public_path('js/compat.js')) }}"></script>
 </body>
 </html>

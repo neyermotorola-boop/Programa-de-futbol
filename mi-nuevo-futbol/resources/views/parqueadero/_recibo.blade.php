@@ -192,7 +192,7 @@
         document.removeEventListener('keydown', teclas);
         overlay.classList.add('saliendo');
         document.body.style.overflow = '';
-        document.getElementById('ticketPapel')?.remove();
+        const papel = document.getElementById('ticketPapel'); if (papel) papel.remove();
         setTimeout(() => overlay.remove(), sinMovimiento ? 0 : 320);
     }
     function teclas(e) {

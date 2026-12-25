@@ -467,7 +467,7 @@
             ? (servicios.map(s => s.dataset.nombre).join(' + ') || '—')
             : (recurso ? recurso.dataset.nombre : '—');
         if (esSalon) {
-            document.getElementById('resProfesional').textContent = activa('profesional')?.dataset.nombre || '—';
+            document.getElementById('resProfesional').textContent = ((activa('profesional') || {}).dataset || {}).nombre || '—';
             const minutos = servicios.reduce((t, s) => t + (+s.dataset.minutos || 0), 0);
             document.getElementById('resDuracion').textContent = minutos ? textoMinutos(minutos) : '—';
         }
@@ -540,7 +540,7 @@
     let datosCancha = null;
     function repintarCancha() {
         if (!datosCancha) return;
-        const dur = +selectDuracion?.value || 1;
+        const dur = +(selectDuracion && selectDuracion.value) || 1;
         const min = hora => { const [h, m] = hora.split(':').map(Number); return h * 60 + m; };
         const cierre = min(horaCierre);
         const horas = horasDelDia().map(hora => {
@@ -602,7 +602,7 @@
     }
     function elegirVista(foto) {
         document.querySelectorAll('#vistaModo button').forEach(b => b.classList.toggle('activo', (b.dataset.vista === 'foto') === foto));
-        visor?.setVistaFoto(foto);
+        if (visor) visor.setVistaFoto(foto);
     }
     document.querySelectorAll('#vistaModo button').forEach(b => b.addEventListener('click', () => elegirVista(b.dataset.vista === 'foto')));
 
@@ -643,7 +643,7 @@
         if (!tarjetaDiseno) return;
         // Se pide la foto si alguno de los servicios elegidos la admite
         const admite = serviciosActivos().some(s => s.dataset.diseno === '1');
-        if (!admite) diseno?.limpiar();      // sin diseño no se envía ninguna foto
+        if (!admite) if (diseno) diseno.limpiar();      // sin diseño no se envía ninguna foto
         tarjetaDiseno.hidden = !admite;
     }
 
@@ -666,12 +666,12 @@
         });
     });
     inputFecha.addEventListener('change', cargarDisponibilidad);
-    selectDuracion?.addEventListener('change', () => { repintarCancha(); actualizarResumen(); });
+    if (selectDuracion) selectDuracion.addEventListener('change', () => { repintarCancha(); actualizarResumen(); });
 
     // Enlaces del QR por agenda: ?profesional=ID (salón) o ?cancha=ID (canchas) dejan esa opción ya elegida
     const preseleccion = new URLSearchParams(location.search).get(esSalon ? 'profesional' : 'cancha');
     if (preseleccion) {
-        document.querySelector(`.opcion[data-grupo="${esSalon ? 'profesional' : 'recurso'}"][data-id="${CSS.escape(preseleccion)}"]`)?.click();
+        { const previa = document.querySelector(`.opcion[data-grupo="${esSalon ? 'profesional' : 'recurso'}"][data-id="${CSS.escape(preseleccion)}"]`); if (previa) previa.click(); }
     }
 
     // Arranque: muestra en 3D la cancha elegida (o la primera) y restaura la selección si hubo errores.

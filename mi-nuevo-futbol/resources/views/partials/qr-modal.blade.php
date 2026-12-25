@@ -117,7 +117,7 @@
         modal.classList.remove('visible');
         document.body.style.overflow = '';
         document.removeEventListener('keydown', teclas);
-        setTimeout(() => { modal.hidden = true; ultimoFoco?.focus?.({ preventScroll: true }); }, 320);
+        setTimeout(() => { modal.hidden = true; if (ultimoFoco && ultimoFoco.focus) ultimoFoco.focus({ preventScroll: true }); }, 320);
     }
     function teclas(e) { if (e.key === 'Escape') cerrar(); }
 

@@ -685,7 +685,7 @@
         const dep = form.querySelector('[data-3d="deporte"]');
         if (!dep) return;
         const sel = form.querySelector('[data-3d="formato"]');
-        const formatos = FORMATOS[dep.selectedOptions[0]?.dataset.base] || {};
+        const formatos = FORMATOS[((dep.selectedOptions[0] || {}).dataset || {}).base] || {};
         const previo = sel.value || sel.dataset.valor;
         sel.innerHTML = Object.entries(formatos).map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
         if (formatos[previo]) sel.value = previo;
@@ -698,19 +698,19 @@
         const datosDe = form => {
             const v = n => form.querySelector(`[data-3d="${n}"]`);
             const dep = v('deporte').selectedOptions[0], sup = v('superficie').selectedOptions[0];
-            const quitar = form.querySelector('[data-quitar-foto]')?.checked;
+            const quitar = (form.querySelector('[data-quitar-foto]') || {}).checked;
             return {
-                deporte: dep?.dataset.base || 'futbol', formato: v('formato').value || null,
-                estilo: sup?.dataset.estilo || 'cesped', color: sup?.dataset.color || '#2F8F3F',
+                deporte: (dep && dep.dataset.base) || 'futbol', formato: v('formato').value || null,
+                estilo: (sup && sup.dataset.estilo) || 'cesped', color: (sup && sup.dataset.color) || '#2F8F3F',
                 iluminacion: v('iluminacion').checked, techada: v('techada').checked,
-                foto: quitar ? null : (form.dataset.fotoLocal || form.querySelector('[data-foto]')?.dataset.foto || null),
+                foto: quitar ? null : (form.dataset.fotoLocal || ((form.querySelector('[data-foto]') || {}).dataset || {}).foto || null),
                 fotoModo: v('fotoModo').value,
             };
         };
         const vistaModo = document.getElementById('vistaModo');
         const elegirVista = foto => {
             vistaModo.querySelectorAll('button').forEach(x => x.classList.toggle('activo', (x.dataset.vista === 'foto') === foto));
-            visor?.setVistaFoto(foto);
+            if (visor) visor.setVistaFoto(foto);
         };
         mostrarVisor = () => {
             const form = document.querySelector('[data-md="recurso"] .md-form.activo');
@@ -730,7 +730,8 @@
                 if (form.classList.contains('activo')) document.getElementById('visorNombre').textContent = e.target.value;
             });
             // Al elegir una foto se ve al instante en la vista previa y en el modelo 3D (aún sin guardar)
-            form.querySelector('[data-foto-input]')?.addEventListener('change', e => {
+            const entradaFoto = form.querySelector('[data-foto-input]');
+            if (entradaFoto) entradaFoto.addEventListener('change', e => {
                 const archivo = e.target.files[0];
                 if (!archivo) return;
                 if (form.dataset.fotoLocal) URL.revokeObjectURL(form.dataset.fotoLocal);
@@ -744,7 +745,7 @@
         });
         document.querySelectorAll('#diaNoche button').forEach(b => b.addEventListener('click', () => {
             document.querySelectorAll('#diaNoche button').forEach(x => x.classList.toggle('activo', x === b));
-            visor?.setNoche(b.dataset.noche === '1');
+            if (visor) visor.setNoche(b.dataset.noche === '1');
         }));
         vistaModo.querySelectorAll('button').forEach(b => b.addEventListener('click', () => elegirVista(b.dataset.vista === 'foto')));
     }
@@ -753,7 +754,7 @@
     const campoAsunto = document.getElementById('email_asunto');
     const campoMensaje = document.getElementById('email_mensaje');
     const campoPie = document.getElementById('email_pie');
-    const rellenar = t => t.replace(/\{(\w+)\}/g, (m, k) => ejemplo[k] ?? m);
+    const rellenar = t => t.replace(/\{(\w+)\}/g, (m, k) => k in ejemplo ? ejemplo[k] : m);
     function pintarCorreo() {
         document.getElementById('prevAsunto').textContent = rellenar(campoAsunto.value.trim() || porDefecto.asunto);
         document.querySelector('[data-prev="mensaje"]').textContent = rellenar(campoMensaje.value.trim() || porDefecto.mensaje);
@@ -763,7 +764,7 @@
     [campoAsunto, campoMensaje, campoPie, document.getElementById('emailActivo')].forEach(c => c.addEventListener('input', pintarCorreo));
     document.getElementById('emailActivo').addEventListener('change', pintarCorreo);
     document.querySelectorAll('[data-marcador]').forEach(b => b.addEventListener('click', () => {
-        const t = campoMensaje, ini = t.selectionStart ?? t.value.length, fin = t.selectionEnd ?? t.value.length;
+        const t = campoMensaje, ini = t.selectionStart != null ? t.selectionStart : t.value.length, fin = t.selectionEnd != null ? t.selectionEnd : t.value.length;
         t.value = t.value.slice(0, ini) + b.dataset.marcador + t.value.slice(fin);
         t.focus(); t.selectionStart = t.selectionEnd = ini + b.dataset.marcador.length;
         pintarCorreo();

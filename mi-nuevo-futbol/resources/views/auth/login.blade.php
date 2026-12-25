@@ -13,7 +13,7 @@
     <title>{{ $tipo ? 'Iniciar sesión' : 'Bienvenido' }} — {{ $esSalon ? 'Salones de belleza' : 'CanchaYa' }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <style>
         /* ---------- Paleta por línea de negocio ---------- */
         :root, .tema-canchas {
@@ -99,7 +99,7 @@
             filter: blur(15px) saturate(125%);
             background:
                 linear-gradient(170deg, rgba(31,78,140,0.6), rgba(7,14,26,0.55)),
-                url('{{ asset('img/parqueadero.png') }}') 50% 55% / cover no-repeat, #0f2a50; }
+                url('{{ asset('img/parqueadero.jpg') }}') 50% 55% / cover no-repeat, #0f2a50; }
         .portal-fondo .mitad.salon { right: -8%;
             background:
                 radial-gradient(circle at 62% 24%, rgba(255,226,200,0.55), transparent 20%),
@@ -148,7 +148,7 @@
         .negocio.parqueadero { --brillo: rgba(127,182,255,0.8); }
         .negocio .arte.parqueadero { background:
                 linear-gradient(180deg, rgba(8,24,52,0.45), rgba(5,14,30,0.4)),
-                url('{{ asset('img/parqueadero.png') }}') 62% 50% / cover no-repeat, #12305a; }
+                url('{{ asset('img/parqueadero.jpg') }}') 62% 50% / cover no-repeat, #12305a; }
         .negocio:hover .arte.parqueadero { filter: saturate(1.12) brightness(1.06); }
         .negocio .arte.cancha { background:
                 linear-gradient(180deg, rgba(5,48,22,0.5), rgba(4,32,15,0.42)),
@@ -214,7 +214,7 @@
         /* -- Parqueadero: calzada de noche con líneas de plaza y faros -- */
         .escenario.parqueadero { background: #070e1a; }
         .escenario.parqueadero .foto { position: absolute; inset: -4%;
-            background: url('{{ asset('img/parqueadero.png') }}') 50% 55% / cover no-repeat; filter: saturate(0.95) contrast(1.05) brightness(0.72);
+            background: url('{{ asset('img/parqueadero.jpg') }}') 50% 55% / cover no-repeat; filter: saturate(0.95) contrast(1.05) brightness(0.72);
             animation: lento 42s ease-in-out infinite alternate; }
         /* velo azul de la marca: deja leer el formulario sobre la foto */
         .escenario.parqueadero::before { content: ""; position: absolute; inset: 0; z-index: 1;
@@ -339,6 +339,15 @@
             .negocio .arte svg { opacity: 0.22; }
             .negocio .arte svg.figura { left: auto; right: 5%; transform: none; width: 30%; top: 9% !important; opacity: 0.95; }
         }
+        /* Teléfonos: sin grano animado, desenfoques ni movimientos de fondo, que traban los equipos modestos */
+        @media (max-width: 960px), (pointer: coarse) {
+            .grano, .bokeh, .destello { display: none; }
+            .portal-fondo .mitad, .portal-fondo .mitad.cancha, .portal-fondo .mitad.parq, .espejo { filter: none; }
+            .escenario .foto { animation: none; filter: none; }
+            .espejo .bombillo { animation: none; }
+            .portal-caja, .negocio .cuerpo span, .negocio .ultimo, .tarjeta, .volver, .linea-actual { backdrop-filter: none; -webkit-backdrop-filter: none; }
+            .portal-caja { animation: none; background: rgba(18,15,20,0.86); }
+        }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation: none !important; transition: none !important; }
             /* Sin animaciones el telón de llegada nunca se retiraría y taparía el login */
@@ -428,7 +437,7 @@
         // Marca la línea de negocio usada la última vez
         let ultimo = null;
         try { ultimo = localStorage.getItem('tipoNegocio'); } catch (e) {}
-        if (ultimo) document.querySelector(`.negocio[data-tipo="${ultimo}"] [data-ultimo]`)?.removeAttribute('hidden');
+        if (ultimo) { const marca = document.querySelector(`.negocio[data-tipo="${ultimo}"] [data-ultimo]`); if (marca) marca.removeAttribute('hidden'); }
 
         // Al elegir: un telón del color de ese negocio cubre la pantalla desde el clic y luego se abre su login
         const telon = document.getElementById('telon');
@@ -588,8 +597,8 @@
         // el telón de llegada se quita igual para que no deje la pantalla en negro.
         (() => {
             const llegada = document.querySelector('.llegada');
-            const quitar = () => llegada?.remove();
-            llegada?.addEventListener('animationend', quitar);
+            const quitar = () => llegada && llegada.remove();
+            if (llegada) llegada.addEventListener('animationend', quitar);
             setTimeout(quitar, 1200);
         })();
 
@@ -611,5 +620,6 @@
         });
     </script>
 @endif
+    <script src="{{ asset('js/compat.js') }}?v={{ filemtime(public_path('js/compat.js')) }}"></script>
 </body>
 </html>

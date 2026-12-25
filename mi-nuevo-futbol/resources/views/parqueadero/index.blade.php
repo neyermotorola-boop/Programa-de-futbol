@@ -766,9 +766,9 @@ const formSalida = document.getElementById('formSalida');
 let valorSalida = 0;
 
 function recalcularSalida() {
-    const cortesia = document.getElementById('msCortesia')?.checked;
+    const cortesia = (document.getElementById('msCortesia') || {}).checked;
     const descIn = document.getElementById('msDesc');
-    let desc = cortesia ? valorSalida : Math.max(0, parseFloat(descIn?.value || '0') || 0);
+    let desc = cortesia ? valorSalida : Math.max(0, parseFloat((descIn && descIn.value) || '0') || 0);
     if (descIn) descIn.disabled = !!cortesia;
     if (desc > valorSalida) desc = valorSalida;
     const total = Math.max(0, valorSalida - desc);
@@ -808,7 +808,7 @@ document.querySelectorAll('.btn-salida').forEach(b => b.addEventListener('click'
         er.textContent = 'No se pudo calcular el cobro. Revisa la conexión e inténtalo de nuevo.'; er.hidden = false;
     }
 }));
-['msDesc', 'msCortesia'].forEach(id => document.getElementById(id)?.addEventListener('input', recalcularSalida));
+['msDesc', 'msCortesia'].forEach(id => { const campo = document.getElementById(id); if (campo) campo.addEventListener('input', recalcularSalida); });
 formSalida.addEventListener('submit', () => { document.getElementById('msConfirmar').disabled = true; });
 
 document.querySelectorAll('.form-reabrir').forEach(f => f.addEventListener('submit', e => {

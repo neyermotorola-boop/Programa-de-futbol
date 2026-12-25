@@ -165,6 +165,6 @@ document.querySelectorAll('.tab').forEach(tab => {
         document.querySelector(`[data-dia-panel="${i}"]`).classList.add('activo');
     });
 });
-document.querySelector('.tab.activo')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+const pestana = document.querySelector('.tab.activo'); if (pestana) pestana.scrollIntoView({ block: 'nearest', inline: 'center' });
 </script>
 @endpush
