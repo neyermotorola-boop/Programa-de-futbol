@@ -403,8 +403,8 @@ class ParqueaderoController extends Controller
     {
         return $request->validate([
             'nombre' => ['required', 'string', 'max:30'],
-            'tarifa_tipo' => ['required', 'in:hora,minuto'],
-            'tarifa_valor' => ['required', 'numeric', 'min:0', 'max:99999999'],
+            // Valor de la hora y precio del minuto: basta con uno de los dos
+            'tarifa_valor' => ['nullable', 'required_without:tarifa_minuto', 'numeric', 'min:0', 'max:99999999'],
             'tarifa_minuto' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             // Reglas opcionales
             'gracia_minutos' => ['nullable', 'integer', 'min:0', 'max:240'],
@@ -414,6 +414,7 @@ class ParqueaderoController extends Controller
             'noche_valor' => ['nullable', 'required_with:noche_desde,noche_hasta', 'numeric', 'min:0', 'max:99999999'],
             'cupo' => ['nullable', 'integer', 'min:1', 'max:9999'],
         ], [
+            'tarifa_valor.required_without' => 'Escribe el valor de la hora, el precio del minuto o los dos.',
             'noche_desde.required_with' => 'Para la tarifa de noche completa llena desde qué hora, hasta qué hora y el valor.',
             'noche_hasta.required_with' => 'Para la tarifa de noche completa llena desde qué hora, hasta qué hora y el valor.',
             'noche_valor.required_with' => 'Para la tarifa de noche completa llena desde qué hora, hasta qué hora y el valor.',
@@ -427,8 +428,14 @@ class ParqueaderoController extends Controller
         $d['gracia_minutos'] = (int) ($d['gracia_minutos'] ?? 0);
         $d['tope_diario'] = ($d['tope_diario'] ?? 0) > 0 ? $d['tope_diario'] : null;
         $d['cupo'] = $d['cupo'] ?? null;
-        // El precio del minuto extra solo aplica cuando se cobra por hora
-        $d['tarifa_minuto'] = $d['tarifa_tipo'] === 'hora' && ($d['tarifa_minuto'] ?? 0) > 0 ? $d['tarifa_minuto'] : null;
+        // Cómo se cobra sale de lo que se llenó: con valor de hora, por hora (más el minuto, si lo puso);
+        // solo con precio de minuto, todo por minuto
+        $hora = (float) ($d['tarifa_valor'] ?? 0);
+        $minuto = (float) ($d['tarifa_minuto'] ?? 0);
+        $soloMinuto = $hora <= 0 && $minuto > 0;
+        $d['tarifa_tipo'] = $soloMinuto ? 'minuto' : 'hora';
+        $d['tarifa_valor'] = $soloMinuto ? $minuto : $hora;
+        $d['tarifa_minuto'] = ! $soloMinuto && $minuto > 0 ? $minuto : null;
         $sinNoche = empty($d['noche_desde']) || empty($d['noche_hasta']) || ($d['noche_valor'] ?? 0) <= 0;
         foreach (['noche_desde', 'noche_hasta', 'noche_valor'] as $campo) {
             $d[$campo] = $sinNoche ? null : $d[$campo];

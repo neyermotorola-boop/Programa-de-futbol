@@ -242,4 +242,19 @@ class ParqueaderoMejorasTest extends TestCase
         $this->assertSame(['1 h × $ 2.000 = $ 2.000', '12 min × $ 100 = $ 1.200'], $i->detalle_cobro);
         $this->get('/parqueadero')->assertOk()->assertSee('12 min × $ 100 = $ 1.200');
     }
+
+    public function test_la_forma_de_cobro_sale_de_las_casillas_que_se_llenen(): void
+    {
+        $guardar = fn (array $precios) => $this->actingAs($this->dueno)->post("/parqueadero/tipos/{$this->carro->id}", ['nombre' => 'Carro'] + $precios);
+        $cobro = fn () => [$this->carro->fresh()->tarifa_tipo, $this->carro->fresh()->tarifa_valor, $this->carro->fresh()->tarifa_minuto];
+
+        $guardar(['tarifa_valor' => '', 'tarifa_minuto' => 50])->assertSessionHasNoErrors();
+        $this->assertSame(['minuto', 50.0, null], $cobro());
+
+        $guardar(['tarifa_valor' => 2000, 'tarifa_minuto' => ''])->assertSessionHasNoErrors();
+        $this->assertSame(['hora', 2000.0, null], $cobro());
+
+        $guardar(['tarifa_valor' => '', 'tarifa_minuto' => ''])->assertSessionHasErrors('tarifa_valor');
+        $this->get('/parqueadero')->assertOk()->assertSee('Precio del minuto')->assertDontSee('name="tarifa_tipo"', false);
+    }
 }

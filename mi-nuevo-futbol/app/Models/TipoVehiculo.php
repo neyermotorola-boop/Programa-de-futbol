@@ -73,7 +73,7 @@ class TipoVehiculo extends Model
         return self::describirTarifa((string) ($this->tarifa_tipo ?? 'hora'), (float) $this->tarifa_valor, $this->tarifa_minuto);
     }
 
-    /** "$ 2.000 por hora + $ 100 por minuto extra". */
+    /** "$ 2.000 por hora · $ 100 por minuto". */
     public static function describirTarifa(string $tipo, float $valor, ?float $valorMinuto = null): string
     {
         $dinero = fn ($v) => '$ ' . number_format((float) $v, 0, ',', '.');
@@ -82,6 +82,6 @@ class TipoVehiculo extends Model
             return $dinero($valor) . ' por minuto';
         }
 
-        return $dinero($valor) . ' por hora' . ($valorMinuto ? ' + ' . $dinero($valorMinuto) . ' por minuto extra' : '');
+        return $dinero($valor) . ' por hora' . ($valorMinuto ? ' · ' . $dinero($valorMinuto) . ' por minuto' : '');
     }
 }

@@ -109,8 +109,8 @@
     .tarifa-acciones .btn-primary, .tarifa-acciones .btn-success { flex: 1; }
     .tarifa-item.nuevo { background: none; border-style: dashed; border-color: var(--borde-fuerte); }
     .rejilla-tarjetas .tarifa-fila { grid-template-columns: 1fr 1fr; }
-    .rejilla-tarjetas .tarifa-fila .control:first-child, .rejilla-tarjetas .tarifa-fila .campo-minuto { grid-column: 1 / -1; }
-    .rejilla-tarjetas .tarifa-fila .campo-minuto[hidden] { display: none; }
+    .rejilla-tarjetas .tarifa-fila .control:first-child { grid-column: 1 / -1; }
+    .tarifa-fila .precio { display: grid; gap: 4px; margin: 0; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--texto-suave); text-transform: none; letter-spacing: 0; }
     .vista-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
     .vista-cab h2 { font-size: 19px; margin: 0 0 3px; }
     .vista-cab p { margin: 0; font-size: 13.5px; color: var(--muted); }
@@ -300,7 +300,7 @@
                 {{-- ================= TARIFAS ================= --}}
                 <section class="vista" id="vista-tarifas" role="tabpanel">
                     <div class="vista-cab">
-                        <div><h2>Tipos de vehículo y tarifas</h2><p>La tarifa se aplica a las próximas salidas. Por hora: si pones el precio del minuto extra, se cobran las horas completas más los minutos sueltos (antes de la primera hora también se cobra por minuto, y los minutos sueltos nunca valen más que una hora); si lo dejas vacío, cada hora o fracción cuenta completa. Por minuto: tiempo exacto. En «Reglas opcionales» puedes poner minutos de gracia, un tope por día, una tarifa de noche completa y un cupo.</p></div>
+                        <div><h2>Tipos de vehículo y tarifas</h2><p>La tarifa se aplica a las próximas salidas. Con las dos casillas: antes de la primera hora se cobra por minuto y después las horas más los minutos sueltos, que nunca valen más que una hora. Solo la hora: cada hora o fracción cuenta completa. Solo el minuto: tiempo exacto. En «Reglas opcionales» puedes poner minutos de gracia, un tope por día, una tarifa de noche completa y un cupo.</p></div>
                     </div>
                     @if ($sinTarifa > 0)
                         <div class="aviso-tarifa"><x-icon name="alert-circle" size="17" /> <span>{{ $sinTarifa === 1 ? 'Hay un tipo de vehículo' : "Hay {$sinTarifa} tipos de vehículo" }} con tarifa en $ 0: se cobraría gratis. Defínela abajo.</span></div>
@@ -312,12 +312,10 @@
                                     @csrf
                                     <div class="tarifa-fila">
                                         <div class="control"><x-icon :name="$t->icono()" /><input type="text" name="nombre" value="{{ $t->nombre }}" maxlength="30" aria-label="Nombre del tipo" required></div>
-                                        <div class="control"><x-icon name="timer" /><select name="tarifa_tipo" aria-label="Cobrar por">
-                                            <option value="hora" @selected($t->tarifa_tipo === 'hora')>Por hora</option>
-                                            <option value="minuto" @selected($t->tarifa_tipo === 'minuto')>Por minuto</option>
-                                        </select></div>
-                                        <div class="control"><x-icon name="dollar" /><input type="number" name="tarifa_valor" min="0" step="1" value="{{ (int) $t->tarifa_valor }}" aria-label="Valor de la tarifa" required></div>
-                                        <div class="control campo-minuto"><x-icon name="clock" /><input type="number" name="tarifa_minuto" min="0" step="1" value="{{ $t->tarifa_minuto ? (int) $t->tarifa_minuto : '' }}" placeholder="Precio del minuto extra" aria-label="Precio del minuto extra"></div>
+                                        <label class="precio">Valor de la hora
+                                            <span class="control"><x-icon name="dollar" /><input type="number" name="tarifa_valor" min="0" step="1" value="{{ $t->tarifa_tipo === 'minuto' ? '' : (int) $t->tarifa_valor }}" placeholder="Sin cobro por hora"></span></label>
+                                        <label class="precio">Precio del minuto
+                                            <span class="control"><x-icon name="clock" /><input type="number" name="tarifa_minuto" min="0" step="1" value="{{ $t->tarifa_tipo === 'minuto' ? (int) $t->tarifa_valor : ($t->tarifa_minuto ? (int) $t->tarifa_minuto : '') }}" placeholder="Opcional"></span></label>
                                     </div>
                                     <details class="reglas" @if ($t->textoReglas() !== '') open @endif>
                                         <summary><x-icon name="settings" size="15" /> Reglas opcionales · <span>{{ $t->textoReglas() }}</span></summary>
@@ -349,12 +347,10 @@
                                 @csrf
                                 <div class="tarifa-fila">
                                     <div class="control"><x-icon name="plus" /><input type="text" name="nombre" placeholder="Nuevo tipo (ej: Camioneta)" maxlength="30" required></div>
-                                    <div class="control"><x-icon name="timer" /><select name="tarifa_tipo" aria-label="Cobrar por">
-                                        <option value="hora">Por hora</option>
-                                        <option value="minuto">Por minuto</option>
-                                    </select></div>
-                                    <div class="control"><x-icon name="dollar" /><input type="number" name="tarifa_valor" min="0" step="1" placeholder="Valor" aria-label="Valor de la tarifa" required></div>
-                                    <div class="control campo-minuto"><x-icon name="clock" /><input type="number" name="tarifa_minuto" min="0" step="1" placeholder="Precio del minuto extra" aria-label="Precio del minuto extra"></div>
+                                    <label class="precio">Valor de la hora
+                                        <span class="control"><x-icon name="dollar" /><input type="number" name="tarifa_valor" min="0" step="1" placeholder="Ej: 2000"></span></label>
+                                    <label class="precio">Precio del minuto
+                                        <span class="control"><x-icon name="clock" /><input type="number" name="tarifa_minuto" min="0" step="1" placeholder="Opcional"></span></label>
                                 </div>
                                     <details class="reglas" >
                                         <summary><x-icon name="settings" size="15" /> Reglas opcionales</summary>
@@ -742,14 +738,6 @@ async function actualizarValores() {
 actualizarTiempos();
 setInterval(actualizarTiempos, 15000);
 setInterval(actualizarValores, 30000);
-
-// El precio del minuto extra solo se pide cuando se cobra por hora
-document.querySelectorAll('select[name=tarifa_tipo]').forEach(s => {
-    const campo = s.closest('form').querySelector('.campo-minuto');
-    const ajustar = () => { campo.hidden = s.value !== 'hora'; };
-    s.addEventListener('change', ajustar);
-    ajustar();
-});
 
 // Buscador de placa entre los vehículos dentro
 const buscar = document.getElementById('buscarPlaca');
