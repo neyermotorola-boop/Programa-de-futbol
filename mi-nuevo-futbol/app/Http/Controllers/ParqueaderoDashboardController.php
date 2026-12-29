@@ -105,7 +105,7 @@ class ParqueaderoDashboardController extends DashboardController
                 $s->entradaLocal()->format('d/m/Y h:i A'),
                 $s->salidaLocal()->format('d/m/Y h:i A'),
                 ParqueaderoIngreso::textoDuracion($s->minutos),
-                '$' . number_format($s->tarifa_valor, 0, ',', '.') . ' por ' . ($s->tarifa_tipo === 'minuto' ? 'minuto' : 'hora'),
+                $s->textoTarifaCobrada(),
                 (float) $s->valor_cobrado,
                 (float) $s->descuento,
                 $s->metodo_pago ? ucfirst($s->metodo_pago) : '—',

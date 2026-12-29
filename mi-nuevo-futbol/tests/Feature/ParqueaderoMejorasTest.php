@@ -226,4 +226,20 @@ class ParqueaderoMejorasTest extends TestCase
             ->assertSee('"nit":"900.123.456-7"', false)->assertSee('"direccion":"Calle 10 # 5-20"', false)->assertSee('"telefono":"3001234567"', false);
         $this->actingAs($this->dueno)->get('/parqueadero#marca')->assertSee('name="nit"', false);
     }
+
+    public function test_cobra_la_hora_mas_los_minutos_y_lo_deja_en_el_comprobante(): void
+    {
+        $this->actingAs($this->dueno)->post("/parqueadero/tipos/{$this->carro->id}", ['nombre' => 'Carro', 'tarifa_tipo' => 'hora', 'tarifa_valor' => 2000, 'tarifa_minuto' => 100])->assertSessionHasNoErrors();
+        $i = $this->entra();
+        Carbon::setTestNow(now()->addMinutes(72));
+
+        $this->getJson("/parqueadero/{$i->id}/cobro")->assertJson(['valor' => 3200, 'desglose' => ['1 h × $ 2.000 = $ 2.000', '12 min × $ 100 = $ 1.200']]);
+        $this->sale($i)->assertSessionHasNoErrors();
+
+        $i->refresh();
+        $this->assertSame(3200.0, $i->valor_cobrado);
+        $this->assertSame(100.0, $i->tarifa_minuto);
+        $this->assertSame(['1 h × $ 2.000 = $ 2.000', '12 min × $ 100 = $ 1.200'], $i->detalle_cobro);
+        $this->get('/parqueadero')->assertOk()->assertSee('12 min × $ 100 = $ 1.200');
+    }
 }

@@ -10,14 +10,14 @@ class TipoVehiculo extends Model
 {
     protected $table = 'parqueadero_tipos';
 
-    protected $fillable = ['user_id', 'nombre', 'tarifa_tipo', 'tarifa_valor', 'orden', 'gracia_minutos', 'tope_diario', 'noche_desde', 'noche_hasta', 'noche_valor', 'cupo'];
+    protected $fillable = ['user_id', 'nombre', 'tarifa_tipo', 'tarifa_valor', 'tarifa_minuto', 'orden', 'gracia_minutos', 'tope_diario', 'noche_desde', 'noche_hasta', 'noche_valor', 'cupo'];
 
     /** Tipos con los que arranca cada parqueadero nuevo; luego el cliente los edita o agrega más. */
     public const INICIALES = ['Carro', 'Moto', 'Cicla'];
 
     protected function casts(): array
     {
-        return ['tarifa_valor' => 'float', 'tope_diario' => 'float', 'noche_valor' => 'float', 'gracia_minutos' => 'integer', 'cupo' => 'integer'];
+        return ['tarifa_valor' => 'float', 'tarifa_minuto' => 'float', 'tope_diario' => 'float', 'noche_valor' => 'float', 'gracia_minutos' => 'integer', 'cupo' => 'integer'];
     }
 
     public function usuario(): BelongsTo
@@ -70,6 +70,18 @@ class TipoVehiculo extends Model
 
     public function textoTarifa(): string
     {
-        return '$ ' . number_format($this->tarifa_valor, 0, ',', '.') . ' por ' . ($this->tarifa_tipo === 'minuto' ? 'minuto' : 'hora');
+        return self::describirTarifa((string) ($this->tarifa_tipo ?? 'hora'), (float) $this->tarifa_valor, $this->tarifa_minuto);
+    }
+
+    /** "$ 2.000 por hora + $ 100 por minuto extra". */
+    public static function describirTarifa(string $tipo, float $valor, ?float $valorMinuto = null): string
+    {
+        $dinero = fn ($v) => '$ ' . number_format((float) $v, 0, ',', '.');
+
+        if ($tipo === 'minuto') {
+            return $dinero($valor) . ' por minuto';
+        }
+
+        return $dinero($valor) . ' por hora' . ($valorMinuto ? ' + ' . $dinero($valorMinuto) . ' por minuto extra' : '');
     }
 }

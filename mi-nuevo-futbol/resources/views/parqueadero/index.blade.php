@@ -109,7 +109,8 @@
     .tarifa-acciones .btn-primary, .tarifa-acciones .btn-success { flex: 1; }
     .tarifa-item.nuevo { background: none; border-style: dashed; border-color: var(--borde-fuerte); }
     .rejilla-tarjetas .tarifa-fila { grid-template-columns: 1fr 1fr; }
-    .rejilla-tarjetas .tarifa-fila .control:first-child { grid-column: 1 / -1; }
+    .rejilla-tarjetas .tarifa-fila .control:first-child, .rejilla-tarjetas .tarifa-fila .campo-minuto { grid-column: 1 / -1; }
+    .rejilla-tarjetas .tarifa-fila .campo-minuto[hidden] { display: none; }
     .vista-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
     .vista-cab h2 { font-size: 19px; margin: 0 0 3px; }
     .vista-cab p { margin: 0; font-size: 13.5px; color: var(--muted); }
@@ -299,7 +300,7 @@
                 {{-- ================= TARIFAS ================= --}}
                 <section class="vista" id="vista-tarifas" role="tabpanel">
                     <div class="vista-cab">
-                        <div><h2>Tipos de vehículo y tarifas</h2><p>La tarifa se aplica a las próximas salidas. Por hora: cada hora o fracción cuenta completa. Por minuto: tiempo exacto. En «Reglas opcionales» puedes poner minutos de gracia, un tope por día, una tarifa de noche completa y un cupo.</p></div>
+                        <div><h2>Tipos de vehículo y tarifas</h2><p>La tarifa se aplica a las próximas salidas. Por hora: si pones el precio del minuto extra, se cobran las horas completas más los minutos sueltos (la primera hora va completa y los minutos sueltos nunca valen más que una hora); si lo dejas vacío, cada hora o fracción cuenta completa. Por minuto: tiempo exacto. En «Reglas opcionales» puedes poner minutos de gracia, un tope por día, una tarifa de noche completa y un cupo.</p></div>
                     </div>
                     @if ($sinTarifa > 0)
                         <div class="aviso-tarifa"><x-icon name="alert-circle" size="17" /> <span>{{ $sinTarifa === 1 ? 'Hay un tipo de vehículo' : "Hay {$sinTarifa} tipos de vehículo" }} con tarifa en $ 0: se cobraría gratis. Defínela abajo.</span></div>
@@ -316,6 +317,7 @@
                                             <option value="minuto" @selected($t->tarifa_tipo === 'minuto')>Por minuto</option>
                                         </select></div>
                                         <div class="control"><x-icon name="dollar" /><input type="number" name="tarifa_valor" min="0" step="1" value="{{ (int) $t->tarifa_valor }}" aria-label="Valor de la tarifa" required></div>
+                                        <div class="control campo-minuto"><x-icon name="clock" /><input type="number" name="tarifa_minuto" min="0" step="1" value="{{ $t->tarifa_minuto ? (int) $t->tarifa_minuto : '' }}" placeholder="Precio del minuto extra" aria-label="Precio del minuto extra"></div>
                                     </div>
                                     <details class="reglas" @if ($t->textoReglas() !== '') open @endif>
                                         <summary><x-icon name="settings" size="15" /> Reglas opcionales · <span>{{ $t->textoReglas() }}</span></summary>
@@ -352,6 +354,7 @@
                                         <option value="minuto">Por minuto</option>
                                     </select></div>
                                     <div class="control"><x-icon name="dollar" /><input type="number" name="tarifa_valor" min="0" step="1" placeholder="Valor" aria-label="Valor de la tarifa" required></div>
+                                    <div class="control campo-minuto"><x-icon name="clock" /><input type="number" name="tarifa_minuto" min="0" step="1" placeholder="Precio del minuto extra" aria-label="Precio del minuto extra"></div>
                                 </div>
                                     <details class="reglas" >
                                         <summary><x-icon name="settings" size="15" /> Reglas opcionales</summary>
@@ -625,6 +628,7 @@
             <div class="ms-placa"><span id="msPlaca"></span><small id="msVehiculo"></small></div>
             <div class="ms-fila"><span>Tiempo dentro</span><b id="msTiempo">—</b></div>
             <div class="ms-fila"><span>Valor de la estadía</span><b id="msValor">—</b></div>
+            <div id="msDesglose"></div>
             <div class="ms-notas" id="msNotas"></div>
 
             @if ($puedeDescontar)
@@ -739,6 +743,14 @@ actualizarTiempos();
 setInterval(actualizarTiempos, 15000);
 setInterval(actualizarValores, 30000);
 
+// El precio del minuto extra solo se pide cuando se cobra por hora
+document.querySelectorAll('select[name=tarifa_tipo]').forEach(s => {
+    const campo = s.closest('form').querySelector('.campo-minuto');
+    const ajustar = () => { campo.hidden = s.value !== 'hora'; };
+    s.addEventListener('change', ajustar);
+    ajustar();
+});
+
 // Buscador de placa entre los vehículos dentro
 const buscar = document.getElementById('buscarPlaca');
 if (buscar) buscar.addEventListener('input', () => {
@@ -788,6 +800,7 @@ document.querySelectorAll('.btn-salida').forEach(b => b.addEventListener('click'
     document.getElementById('msVehiculo').textContent = '';
     ['msTiempo', 'msValor', 'msTotal'].forEach(id => document.getElementById(id).textContent = '…');
     document.getElementById('msNotas').textContent = '';
+    document.getElementById('msDesglose').replaceChildren();
     document.getElementById('msConfirmar').disabled = true;
     abrirModal(ms);
     try {
@@ -799,6 +812,9 @@ document.querySelectorAll('.btn-salida').forEach(b => b.addEventListener('click'
         document.getElementById('msTiempo').textContent = d.duracion;
         document.getElementById('msValor').textContent = pesos.format(d.valor);
         document.getElementById('msNotas').textContent = d.notas.join(' · ');
+        document.getElementById('msDesglose').replaceChildren(...d.desglose.map(r => {
+            const fila = document.createElement('div'); fila.className = 'ms-fila'; fila.textContent = r; return fila;
+        }));
         const bloque = document.getElementById('msDescBloque');
         if (bloque) bloque.hidden = d.mensualidad || d.valor <= 0;
         recalcularSalida();

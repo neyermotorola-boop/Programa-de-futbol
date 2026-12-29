@@ -140,6 +140,9 @@
                 <div><x-icon name="clock" size="17" /> Tiempo <span>{{ $recibo['duracion'] }}</span></div>
             @endunless
             <div><x-icon name="tag" size="17" /> Tarifa <span>{{ $recibo['tarifa'] }}</span></div>
+            @if (! empty($recibo['cuenta']))
+                <div style="align-items:flex-start"><x-icon name="dollar" size="17" /> Cuenta <span>@foreach ($recibo['cuenta'] as $renglon){{ $renglon }}<br>@endforeach</span></div>
+            @endif
             @if (! $esIngreso && ($recibo['descuento'] ?? 0) > 0)
                 <div><x-icon name="tag" size="17" /> Descuento <span>- $ {{ number_format($recibo['descuento'], 0, ',', '.') }}@if (! empty($recibo['motivo'])) ({{ $recibo['motivo'] }})@endif</span></div>
             @endif
@@ -240,6 +243,7 @@
             : [['Entrada: ' + datos.entrada], ['Salida: ' + datos.salida], ['Tiempo: ' + datos.duracion], null, ['TOTAL'], [datos.total, 'grande']]),
         null,
         ['Tarifa: ' + datos.tarifa],
+        ...(datos.cuenta || []).map(r => [r]),
         ...(!datos.es_ingreso && datos.descuento > 0 ? [['Descuento: -$ ' + Number(datos.descuento).toLocaleString('es-CO')]] : []),
         ...(!datos.es_ingreso && datos.metodo ? [['Pago: ' + datos.metodo]] : []),
         ...(datos.atendio ? [['Atendió: ' + datos.atendio]] : []),

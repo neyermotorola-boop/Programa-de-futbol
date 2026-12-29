@@ -183,12 +183,12 @@ class ParqueaderoController extends Controller
     /**
      * Lo que valdría la salida de un vehículo que sigue dentro, con las reglas de su tipo.
      *
-     * @return array{valor: float, minutos: int, notas: list<string>, mensualidad: bool}
+     * @return array{valor: float, minutos: int, desglose: list<string>, notas: list<string>, mensualidad: bool}
      */
     private function cobroAhora(ParqueaderoIngreso $ingreso): array
     {
         if ($ingreso->mensualidad_id !== null) {
-            return ['valor' => 0.0, 'minutos' => $ingreso->minutosTranscurridos(now()), 'notas' => ['Mensualidad vigente: no se cobra'], 'mensualidad' => true];
+            return ['valor' => 0.0, 'minutos' => $ingreso->minutosTranscurridos(now()), 'desglose' => [], 'notas' => ['Mensualidad vigente: no se cobra'], 'mensualidad' => true];
         }
 
         return Tarifa::calcular($ingreso->entrada, now(), $ingreso->tipo) + ['mensualidad' => false];
@@ -209,6 +209,7 @@ class ParqueaderoController extends Controller
             'minutos' => $c['minutos'],
             'duracion' => ParqueaderoIngreso::textoDuracion($c['minutos']),
             'valor' => $c['valor'],
+            'desglose' => $c['desglose'],
             'notas' => $c['notas'],
             'mensualidad' => $c['mensualidad'],
             'puede_descontar' => $this->puedeDescontar(),
@@ -274,6 +275,8 @@ class ParqueaderoController extends Controller
             'minutos' => $minutos,
             'tarifa_tipo' => $conMensualidad ? 'mensualidad' : $tipo->tarifa_tipo,
             'tarifa_valor' => $conMensualidad ? 0 : $tipo->tarifa_valor,
+            'tarifa_minuto' => $conMensualidad ? null : $tipo->tarifa_minuto,
+            'detalle_cobro' => array_merge($calculo['desglose'], $calculo['notas']),
             'valor_calculado' => $calculado,
             'descuento' => $descuento,
             'motivo_descuento' => $descuento > 0 ? mb_substr($motivo, 0, 120) : null,
@@ -304,6 +307,7 @@ class ParqueaderoController extends Controller
             'salida' => $ingreso->salidaLocal()->format('d/m/Y h:i a'),
             'duracion' => ParqueaderoIngreso::textoDuracion($ingreso->minutos),
             'tarifa' => $ingreso->textoTarifaCobrada(),
+            'cuenta' => $ingreso->detalle_cobro ?? [],
             'valor' => (float) $ingreso->valor_cobrado,
             'descuento' => (float) $ingreso->descuento,
             'motivo' => $ingreso->motivo_descuento,
@@ -373,7 +377,7 @@ class ParqueaderoController extends Controller
 
         $cobrado = (float) $ingreso->valor_cobrado;
         $ingreso->update([
-            'salida' => null, 'minutos' => null, 'tarifa_tipo' => null, 'tarifa_valor' => null, 'valor_cobrado' => null, 'cobrado_por' => null,
+            'salida' => null, 'minutos' => null, 'tarifa_tipo' => null, 'tarifa_valor' => null, 'tarifa_minuto' => null, 'detalle_cobro' => null, 'valor_cobrado' => null, 'cobrado_por' => null,
             'valor_calculado' => null, 'descuento' => 0, 'motivo_descuento' => null, 'metodo_pago' => null,
         ]);
         ParqueaderoHistorial::registrar($negocio, 'correccion', 'Deshizo la salida (se había cobrado $ ' . number_format($cobrado, 0, ',', '.') . "). Motivo: {$data['motivo']}", $ingreso->placa);
@@ -401,6 +405,7 @@ class ParqueaderoController extends Controller
             'nombre' => ['required', 'string', 'max:30'],
             'tarifa_tipo' => ['required', 'in:hora,minuto'],
             'tarifa_valor' => ['required', 'numeric', 'min:0', 'max:99999999'],
+            'tarifa_minuto' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             // Reglas opcionales
             'gracia_minutos' => ['nullable', 'integer', 'min:0', 'max:240'],
             'tope_diario' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
@@ -422,6 +427,8 @@ class ParqueaderoController extends Controller
         $d['gracia_minutos'] = (int) ($d['gracia_minutos'] ?? 0);
         $d['tope_diario'] = ($d['tope_diario'] ?? 0) > 0 ? $d['tope_diario'] : null;
         $d['cupo'] = $d['cupo'] ?? null;
+        // El precio del minuto extra solo aplica cuando se cobra por hora
+        $d['tarifa_minuto'] = $d['tarifa_tipo'] === 'hora' && ($d['tarifa_minuto'] ?? 0) > 0 ? $d['tarifa_minuto'] : null;
         $sinNoche = empty($d['noche_desde']) || empty($d['noche_hasta']) || ($d['noche_valor'] ?? 0) <= 0;
         foreach (['noche_desde', 'noche_hasta', 'noche_valor'] as $campo) {
             $d[$campo] = $sinNoche ? null : $d[$campo];
@@ -442,7 +449,7 @@ class ParqueaderoController extends Controller
         }
 
         $negocio->tiposVehiculo()->create($data + ['orden' => ($negocio->tiposVehiculo()->max('orden') ?? 0) + 1]);
-        ParqueaderoHistorial::registrar($negocio, 'tarifa', "Creó el tipo {$data['nombre']} a $ " . number_format((float) $data['tarifa_valor'], 0, ',', '.') . ' por ' . $data['tarifa_tipo']);
+        ParqueaderoHistorial::registrar($negocio, 'tarifa', "Creó el tipo {$data['nombre']} a " . TipoVehiculo::describirTarifa($data['tarifa_tipo'], (float) $data['tarifa_valor'], $data['tarifa_minuto']));
 
         return redirect()->route('parqueadero.index')->with('exito', "Tipo {$data['nombre']} agregado.");
     }
@@ -460,9 +467,9 @@ class ParqueaderoController extends Controller
             return back()->withErrors(['nombre' => "Ya tienes un tipo llamado {$data['nombre']}."])->withInput();
         }
 
-        $antes = $tipo->nombre . ' a $ ' . number_format($tipo->tarifa_valor, 0, ',', '.') . ' por ' . $tipo->tarifa_tipo;
+        $antes = $tipo->nombre . ' a ' . $tipo->textoTarifa();
         $tipo->update($data);
-        ParqueaderoHistorial::registrar($tipo->usuario, 'tarifa', "Cambió {$antes} → {$data['nombre']} a $ " . number_format((float) $data['tarifa_valor'], 0, ',', '.') . ' por ' . $data['tarifa_tipo']);
+        ParqueaderoHistorial::registrar($tipo->usuario, 'tarifa', "Cambió {$antes} → {$data['nombre']} a " . $tipo->textoTarifa());
         // Los que están dentro ahora conservan el nombre al día
         $tipo->ingresos()->dentro()->update(['vehiculo' => $data['nombre']]);
 

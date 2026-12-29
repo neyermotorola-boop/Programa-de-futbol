@@ -12,7 +12,7 @@ class ParqueaderoIngreso extends Model
 
     protected $fillable = [
         'user_id', 'tipo_id', 'mensualidad_id', 'vehiculo', 'placa', 'registrado_por', 'cobrado_por', 'entrada', 'salida', 'minutos', 'tarifa_tipo', 'tarifa_valor', 'valor_cobrado',
-        'valor_calculado', 'descuento', 'motivo_descuento', 'metodo_pago',
+        'valor_calculado', 'descuento', 'motivo_descuento', 'metodo_pago', 'tarifa_minuto', 'detalle_cobro',
     ];
 
     /** Zona horaria en que se muestran las horas de entrada y salida. */
@@ -27,6 +27,8 @@ class ParqueaderoIngreso extends Model
             'valor_cobrado' => 'float',
             'valor_calculado' => 'float',
             'descuento' => 'float',
+            'tarifa_minuto' => 'float',
+            'detalle_cobro' => 'array',
         ];
     }
 
@@ -70,13 +72,48 @@ class ParqueaderoIngreso extends Model
 
     /**
      * Cuánto se cobra por $minutos con una tarifa dada.
-     * 'minuto': minutos exactos × valor. 'hora': cada hora o fracción cuenta como hora completa.
+     * 'minuto': minutos exactos × valor.
+     * 'hora' sin precio de minuto: cada hora o fracción cuenta como hora completa.
+     * 'hora' con precio de minuto: horas completas + minutos sueltos. La primera hora se cobra completa y los
+     * minutos sueltos nunca valen más que una hora.
      */
-    public static function calcularValor(int $minutos, string $tipo, float $valor): float
+    public static function calcularValor(int $minutos, string $tipo, float $valor, ?float $valorMinuto = null): float
     {
-        $unidades = $tipo === 'minuto' ? $minutos : (int) ceil($minutos / 60);
+        return round(array_sum(array_column(self::desglose($minutos, $tipo, $valor, $valorMinuto), 'valor')), 2);
+    }
 
-        return round($unidades * $valor, 2);
+    /**
+     * La cuenta de calcularValor() renglón por renglón.
+     *
+     * @return list<array{texto: string, valor: float}>
+     */
+    public static function desglose(int $minutos, string $tipo, float $valor, ?float $valorMinuto = null): array
+    {
+        $dinero = fn ($v) => '$ ' . number_format((float) $v, 0, ',', '.');
+        $renglon = fn (string $texto, float $v) => ['texto' => "{$texto} = {$dinero($v)}", 'valor' => $v];
+
+        if ($tipo === 'minuto') {
+            return [$renglon("{$minutos} min × {$dinero($valor)}", $minutos * $valor)];
+        }
+
+        if (! $valorMinuto) {
+            $horas = (int) ceil($minutos / 60);
+
+            return [$renglon("{$horas} h × {$dinero($valor)}", $horas * $valor)];
+        }
+
+        $horas = max(1, intdiv($minutos, 60));
+        $sueltos = $minutos > 60 ? $minutos % 60 : 0;
+        $renglones = [$renglon("{$horas} h × {$dinero($valor)}", $horas * $valor)];
+
+        if ($sueltos > 0) {
+            $porMinutos = $sueltos * $valorMinuto;
+            $renglones[] = $porMinutos > $valor
+                ? $renglon("{$sueltos} min (máximo el valor de una hora)", $valor)
+                : $renglon("{$sueltos} min × {$dinero($valorMinuto)}", $porMinutos);
+        }
+
+        return $renglones;
     }
 
     /** La tarifa con que se cobró (o se cobra), tal como quedó guardada al salir. */
@@ -86,7 +123,7 @@ class ParqueaderoIngreso extends Model
             return 'Mensualidad vigente';
         }
 
-        return '$ ' . number_format((float) $this->tarifa_valor, 0, ',', '.') . ' por ' . ($this->tarifa_tipo === 'minuto' ? 'minuto' : 'hora');
+        return TipoVehiculo::describirTarifa((string) $this->tarifa_tipo, (float) $this->tarifa_valor, $this->tarifa_minuto);
     }
 
     public function scopeDentro($query)

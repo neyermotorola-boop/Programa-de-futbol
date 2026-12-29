@@ -11,7 +11,8 @@ use Carbon\Carbon;
  * el panel, el cobro, el recibo y las pruebas usan esto.
  *
  * Reglas (todas opcionales salvo la tarifa base):
- *  - Tarifa base: por hora (cada hora o fracción cuenta completa) o por minuto.
+ *  - Tarifa base: por minuto, o por hora. Por hora, si además tiene precio de minuto se cobran las horas completas
+ *    más los minutos sueltos; si no, cada hora o fracción cuenta completa.
  *  - Minutos de gracia: si sale dentro de ellos, no paga.
  *  - Tope diario: lo máximo que se cobra por cada 24 horas de permanencia.
  *  - Noche completa: si el vehículo está dentro TODO el horario nocturno, esa noche se cobra a un valor fijo
@@ -20,7 +21,7 @@ use Carbon\Carbon;
 class Tarifa
 {
     /**
-     * @return array{valor: float, minutos: int, notas: list<string>}
+     * @return array{valor: float, minutos: int, desglose: list<string>, notas: list<string>}
      */
     public static function calcular(Carbon $entrada, Carbon $salida, TipoVehiculo $tipo): array
     {
@@ -30,9 +31,10 @@ class Tarifa
 
         $minutos = max(1, (int) ceil($entrada->diffInSeconds($salida, true) / 60));
         $notas = [];
+        $desglose = [];
 
         if ($tipo->gracia_minutos > 0 && $minutos <= $tipo->gracia_minutos) {
-            return ['valor' => 0.0, 'minutos' => $minutos, 'notas' => ["Dentro de los {$tipo->gracia_minutos} minutos de gracia"]];
+            return ['valor' => 0.0, 'minutos' => $minutos, 'desglose' => [], 'notas' => ["Dentro de los {$tipo->gracia_minutos} minutos de gracia"]];
         }
 
         // Noches completas: minutos que se sacan del cobro por tiempo y valor fijo que se suma
@@ -44,14 +46,18 @@ class Tarifa
 
         $cobrables = max(0, $minutos - $minutosNoche);
         $tiempo = self::costoConTope($cobrables, $tipo, $notas);
+        if ($cobrables > 0) {
+            $renglones = ParqueaderoIngreso::desglose($cobrables, $tipo->tarifa_tipo ?? 'hora', (float) $tipo->tarifa_valor, $tipo->tarifa_minuto);
+            $desglose = array_merge(array_column($renglones, 'texto'), $desglose);
+        }
 
-        return ['valor' => round($tiempo + $nocheValor, 2), 'minutos' => $minutos, 'notas' => $notas];
+        return ['valor' => round($tiempo + $nocheValor, 2), 'minutos' => $minutos, 'desglose' => $desglose, 'notas' => $notas];
     }
 
     /** Costo por tiempo de $minutos, sin tope. */
     private static function costo(int $minutos, TipoVehiculo $tipo): float
     {
-        return ParqueaderoIngreso::calcularValor($minutos, $tipo->tarifa_tipo, (float) $tipo->tarifa_valor);
+        return ParqueaderoIngreso::calcularValor($minutos, $tipo->tarifa_tipo ?? 'hora', (float) $tipo->tarifa_valor, $tipo->tarifa_minuto);
     }
 
     /** Costo por tiempo aplicando el tope a cada bloque de 24 horas. */
