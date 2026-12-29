@@ -74,7 +74,7 @@ class ParqueaderoIngreso extends Model
      * Cuánto se cobra por $minutos con una tarifa dada.
      * 'minuto': minutos exactos × valor.
      * 'hora' sin precio de minuto: cada hora o fracción cuenta como hora completa.
-     * 'hora' con precio de minuto: horas completas + minutos sueltos. La primera hora se cobra completa y los
+     * 'hora' con precio de minuto: horas completas + minutos sueltos, también antes de la primera hora. Los
      * minutos sueltos nunca valen más que una hora.
      */
     public static function calcularValor(int $minutos, string $tipo, float $valor, ?float $valorMinuto = null): float
@@ -102,9 +102,9 @@ class ParqueaderoIngreso extends Model
             return [$renglon("{$horas} h × {$dinero($valor)}", $horas * $valor)];
         }
 
-        $horas = max(1, intdiv($minutos, 60));
-        $sueltos = $minutos > 60 ? $minutos % 60 : 0;
-        $renglones = [$renglon("{$horas} h × {$dinero($valor)}", $horas * $valor)];
+        $horas = intdiv($minutos, 60);
+        $sueltos = $minutos % 60;
+        $renglones = $horas > 0 ? [$renglon("{$horas} h × {$dinero($valor)}", $horas * $valor)] : [];
 
         if ($sueltos > 0) {
             $porMinutos = $sueltos * $valorMinuto;

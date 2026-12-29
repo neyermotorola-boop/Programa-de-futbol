@@ -136,7 +136,9 @@ class TarifaTest extends TestCase
         $tipo = $this->tipo(['tarifa_valor' => 2000, 'tarifa_minuto' => 100]);
         $a = fn (string $salida) => $this->cobro('2026-11-10 10:00', "2026-11-10 {$salida}", $tipo);
 
-        $this->assertSame(2000.0, $a('10:12')['valor']); // la primera hora va completa
+        $this->assertSame(1500.0, $a('10:15')['valor']); // antes de la hora se cobra por minuto
+        $this->assertSame(['15 min × $ 100 = $ 1.500'], $a('10:15')['desglose']);
+        $this->assertSame(2000.0, $a('10:45')['valor']); // sin pasar de lo que vale la hora
         $this->assertSame(2000.0, $a('11:00')['valor']);
         $this->assertSame(3200.0, $a('11:12')['valor']);
         $this->assertSame(['1 h × $ 2.000 = $ 2.000', '12 min × $ 100 = $ 1.200'], $a('11:12')['desglose']);

@@ -300,7 +300,7 @@
                 {{-- ================= TARIFAS ================= --}}
                 <section class="vista" id="vista-tarifas" role="tabpanel">
                     <div class="vista-cab">
-                        <div><h2>Tipos de vehículo y tarifas</h2><p>La tarifa se aplica a las próximas salidas. Por hora: si pones el precio del minuto extra, se cobran las horas completas más los minutos sueltos (la primera hora va completa y los minutos sueltos nunca valen más que una hora); si lo dejas vacío, cada hora o fracción cuenta completa. Por minuto: tiempo exacto. En «Reglas opcionales» puedes poner minutos de gracia, un tope por día, una tarifa de noche completa y un cupo.</p></div>
+                        <div><h2>Tipos de vehículo y tarifas</h2><p>La tarifa se aplica a las próximas salidas. Por hora: si pones el precio del minuto extra, se cobran las horas completas más los minutos sueltos (antes de la primera hora también se cobra por minuto, y los minutos sueltos nunca valen más que una hora); si lo dejas vacío, cada hora o fracción cuenta completa. Por minuto: tiempo exacto. En «Reglas opcionales» puedes poner minutos de gracia, un tope por día, una tarifa de noche completa y un cupo.</p></div>
                     </div>
                     @if ($sinTarifa > 0)
                         <div class="aviso-tarifa"><x-icon name="alert-circle" size="17" /> <span>{{ $sinTarifa === 1 ? 'Hay un tipo de vehículo' : "Hay {$sinTarifa} tipos de vehículo" }} con tarifa en $ 0: se cobraría gratis. Defínela abajo.</span></div>
